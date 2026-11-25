@@ -171,3 +171,6 @@ test-results/
 .vercel/
 .DS_Store
 Thumbs.db
+
+# Local Obsidian vault configuration (never share personal settings/plugins)
+.obsidian/
