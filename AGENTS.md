@@ -12,3 +12,6 @@ Applies to all contributors and assistants (ChatGPT, Claude and others). Read RE
 - Work on a task branch, not main/dev, and keep changes narrow. Do not override existing work. Do not merge, deploy or modify repo permissions without explicit authorization.
 - Add tests for success, failure and cross-user access. Run applicable checks and report exact results, untested behavior, dependencies and blockers. Do not claim a feature is secure or functional without evidence.
 - Record architecture changes in docs/decisions. Confirm advance-development rules before implementing hackathon features.
+
+## Context retrieval
+Start with [docs/START-HERE.md](docs/START-HERE.md), then PROJECT-CONTEXT and HANDOFF. Read only relevant linked files and exact source sections; do not ingest all project history by default. Verify original evidence when needed. Update the concise handoff and affected notes in the same PR. See docs/decisions/0002-knowledge-management.md.
