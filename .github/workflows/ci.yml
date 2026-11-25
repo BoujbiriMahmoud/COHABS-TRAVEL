@@ -1,0 +1,47 @@
+name: Repository checks
+on:
+  pull_request:
+    branches: [main, dev]
+  push:
+    branches: [main, dev]
+permissions:
+  contents: read
+concurrency:
+  group: repository-checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate project governance files
+        run: |
+          set -eu
+          for file in README.md CONTRIBUTING.md AGENTS.md CLAUDE.md SECURITY.md .gitignore .github/pull_request_template.md; do
+            test -s "$file"
+          done
+      - name: Check committed sensitive file patterns
+        run: |
+          python3 - <<'PY'
+          import subprocess, pathlib, sys
+          paths = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
+          bad = []
+          for path in filter(None, paths):
+              p = pathlib.PurePosixPath(path)
+              name = p.name
+              if (name == ".env" or (name.startswith(".env.") and not name.endswith(".example"))
+                  or p.suffix.lower() in {".pem", ".key", ".p12", ".pfx"}
+                  or any(part in {"secrets", "backups", "uploads", ".local"} for part in p.parts[:-1])):
+                  bad.append(path)
+          if bad:
+              print("Potential sensitive tracked files; review:", *bad, sep="\n")
+              sys.exit(1)
+          PY
+      - name: Check whitespace in latest commit
+        run: git diff-tree --root --check HEAD
+# Application tests, dependency auditing, secret-content scanning and container checks
+# will be added with the application scaffold; baseline checks are not a full security audit.
