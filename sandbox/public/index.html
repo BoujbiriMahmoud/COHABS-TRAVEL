@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Cohabs Travel • Hackathon prototype</title>
+  <link rel="stylesheet" href="/styles.css"><script type="module" src="/app.mjs"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to Travel</a>
+<header class="mast">
+  <div class="brand"><span class="mark" aria-hidden="true">CT</span><div><span>Cohabs Travel</span><small>Independent hackathon prototype</small></div></div>
+  <label class="persona">Demo persona <select id="persona" aria-label="Demo persona"><option value="">Choose a persona</option></select></label>
+</header>
+<main id="main">
+  <section class="hero" aria-labelledby="headline">
+    <div><p class="eyebrow">Community / Travel</p><h1 id="headline">Your room stays home.<br>You don’t have to.</h1><p>Temporarily swap rooms with another verified member, while keeping your place at home.</p>
+    <a class="button" href="#offers">Explore rooms</a></div>
+    <div class="route" aria-label="Illustrative exchange between Brussels and New York"><span>BRU <small>Brussels</small></span><i aria-hidden="true">⇄</i><span>NYC <small>New York</small></span></div>
+  </section>
+  <section class="statusline" aria-label="Demo status"><span class="pill">Synthetic data</span><span id="who">No persona selected</span><button id="reset" type="button" class="quiet" hidden>Reset demo</button></section>
+  <p id="feedback" aria-live="polite" role="status"></p>
+  <div class="columns">
+    <div class="primary">
+      <section id="offers" aria-labelledby="offer-title"><p class="eyebrow">01 / Discover</p><h2 id="offer-title">Rooms open for a swap</h2><p class="muted">Dates, rooms and rules are fictional for this demo.</p><div id="listings" class="cards"></div></section>
+      <section id="trips" aria-labelledby="trip-title"><p class="eyebrow">02 / Confirm</p><h2 id="trip-title">Your swaps</h2><div id="swaps"></div></section>
+    </div>
+    <aside aria-label="List your room and preview credits">
+      <section class="panel"><p class="eyebrow">For hosts</p><h2>Offer your room</h2>
+      <form id="offer-form">
+        <p id="room-owner" class="muted">Choose a demo persona to list your room.</p>
+        <div class="dates"><label>Arrival<input type="date" name="start" value="2027-02-19" required></label><label>Checkout<input type="date" name="end" value="2027-02-22" required></label></div>
+        <label>Destination<select name="destination" required><option>New York</option><option>Brussels</option><option>Paris</option></select></label>
+        <label>Offer type<select name="mode"><option value="swap">Direct swap</option><option value="both">Direct swap + credits preview</option><option value="credits">Credits preview only</option></select></label>
+        <button id="publish" type="submit" disabled>Publish availability</button>
+      </form></section>
+      <section class="panel credits"><p class="eyebrow">Concept preview</p><h2>Host now. Travel later.</h2><p>One night hosted could earn one night to use on another trip.</p><div id="credits"></div><small>Illustrative only. No live balance, money or settlement.</small></section>
+    </aside>
+  </div>
+</main>
+<footer>Cohabs Travel is an independent demo. No real rooms, payments or door access.</footer>
+</body></html>
