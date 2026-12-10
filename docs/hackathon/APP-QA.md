@@ -28,3 +28,10 @@
 **Is this already integrated with Cohabs?** No. Authentication, member/room sources, durable storage and approved property/guest rules are integration work once the organizer supplies the starter.
 
 **How do we run it for the pitch?** Follow the [sandbox README](../../sandbox/README.md), reset as Mika, and use the seeded Brussels offer. The Node path was run. Verify the Docker engine on the rehearsal laptop and confirm advance-work eligibility before using this branch as event code.
+
+## Member-app rework
+Visual reference: Cohabs' published [iPhone screenshots](https://apps.apple.com/be/app/cohabs/id1444884817) and [Android screenshots](https://play.google.com/store/apps/details?id=com.cohabs.app), particularly Community, Feed and Home. Both listings show a warm off-white canvas, serif headings, image-led cards, and compact Feed / Home / Chat / Community / You navigation. The pale-blue pill action and inline status are adapted from visible interaction patterns. No store screenshots, private account assets, or real room records are embedded. Travel's Community placement is proposed, not released by Cohabs.
+
+The standalone promotional hero and in-app FAQ were removed. The demo now starts in Community, then opens Cohabs Travel, room details, offer creation, My swaps and Credits. The bottom shell models the visible navigation without any actual Cohabs sign-in or chat; Chat shows local swap updates only. Persona switching is under You, out of the jury-facing data screens.
+
+Re-tested end-to-end in Chromium at 1350×900, 390×844, and 320×736: Community → Travel, offer creation including a rejected date, room details, reciprocal request, two separate rule acknowledgments, mock check-in, outsider isolation, and credit preview. All three passed with no horizontal overflow, unexpected asset failures or external requests. Axe A/AA tagged checks reported zero automated violations on Community, Travel, room detail, confirmed swap and Credits at all three sizes. Node tests: 6/6. Docker runtime and official Cohabs integration remain unverified.

@@ -23,11 +23,11 @@ The default host is loopback. Do not expose this service publicly: persona switc
 State is in memory and resets on restart. A credit display is a mock scenario, not a balance.
 
 ## Jury path
-1. Choose Mika (Brussels) and use **Reset demo** if needed. The seed includes a February 12–15 offer. To show publishing, add another non-overlapping interval first.
-2. Choose Jules (New York). Request Mika's reciprocal swap for the existing Brussels offer.
+1. In **You**, choose Mika (Brussels) and use **Reset demo** if needed. Open **Community → Travel**. The seed includes a February 12–15 offer. To show publishing, add another non-overlapping interval first.
+2. Switch to Jules (New York) in **You**, return to **Community → Travel**, open the existing Brussels offer, and request a reciprocal swap.
 3. As Jules, acknowledge the destination rules and accept. The swap remains pending.
-4. Switch to Mika, acknowledge the other room's rules and accept. Confirmed and the mock check-in card should appear. Record a mock check-in.
-5. Switch to Camille (Paris), who sees no private swap. Close on the illustrative credits card.
+4. Switch to Mika in **You**, open **My swaps**, acknowledge the other room's rules and accept. Confirmed and the mock check-in card should appear. Record a mock check-in.
+5. Switch to Camille (Paris) in **You** and open **My swaps** to confirm no private swap is visible. Close on the illustrative **Credits** tab.
 
 ## Checks
 - Backend: `node --test sandbox/test/server.test.mjs`.

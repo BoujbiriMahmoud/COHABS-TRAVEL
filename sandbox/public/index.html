@@ -1,47 +1,101 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="color-scheme" content="light">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="light"><meta name="theme-color" content="#f7eee3">
   <title>Cohabs Travel • Hackathon prototype</title>
   <link rel="stylesheet" href="/styles.css"><script type="module" src="/app.mjs"></script>
 </head>
 <body>
-<a class="skip" href="#main">Skip to Travel</a>
-<header class="mast">
-  <div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 32 32" width="25" height="25" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15 11 8l7 7M7 14v10h7m14-7-7 7-7-7m11 1V8h-7"/></svg></span><div class="wordmark"><span>cohabs<span class="brand-travel"> travel</span></span><small>Independent hackathon concept</small></div></div>
-  <label class="persona">Demo persona <select id="persona" aria-label="Demo persona"><option value="">Choose a persona</option></select></label>
-</header>
-<main id="main">
-  <section class="hero" aria-labelledby="headline">
-    <div><p class="eyebrow">Community / Travel</p><h1 id="headline">Your room stays home.<br>You don’t have to.</h1><p>Temporarily swap rooms with another verified member, while keeping your place at home.</p>
-    <a class="button" href="#offers">Explore rooms</a></div>
-    <div class="hero-visual"><img src="/art/two-homes.webp" width="800" height="533" alt="Illustration of fictional Brussels and New York homes connected by an arc"><div class="route" aria-label="Illustrative exchange between Brussels and New York"><span>Brussels</span><i aria-hidden="true">⇄</i><span>New York</span></div></div>
-  </section>
-  <section class="statusline" aria-label="Demo status"><span class="pill">Synthetic data</span><span id="who">No persona selected</span><button id="reset" type="button" class="quiet" hidden>Reset demo</button></section>
-  <p id="feedback" aria-live="polite" role="status"></p>
-  <div class="columns">
-    <div class="primary">
-      <section id="offers" aria-labelledby="offer-title"><p class="eyebrow">01 / Discover</p><h2 id="offer-title">Explore rooms</h2><p class="muted">Find a room and check the dates and house rules.</p><div id="listings" class="cards"></div></section>
-      <section id="trips" aria-labelledby="trip-title"><p class="eyebrow">02 / Confirm</p><h2 id="trip-title">Your swaps</h2><p class="muted">Both members accept before check-in details appear.</p><div id="swaps"></div></section>
-    </div>
-    <aside aria-label="List your room and preview credits">
-      <section class="panel"><p class="eyebrow">For hosts</p><h2>Offer your room</h2>
-      <form id="offer-form">
-        <p id="room-owner" class="muted">Choose a demo persona to list your room.</p>
+<svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-feed" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10H3zM9 20v-6h6v6"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4zm4 4h8m-8 3h6"/></symbol>
+  <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 19v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m1-14a3 3 0 0 1 0 6m5 8v-2a4 4 0 0 0-3.5-4"/></symbol>
+  <symbol id="i-you" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="9" r="3"/><path d="M6.5 18c.4-5.3 10.6-5.3 11 0"/></symbol>
+  <symbol id="i-travel" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="14" rx="2"/><path d="M9 7V4h6v3m-6 4v6m6-6v6"/></symbol>
+  <symbol id="i-club" viewBox="0 0 24 24"><path d="m12 3 2.5 6.5 7 .3-5.4 4.4 1.8 6.8-5.9-3.9-5.9 3.9 1.8-6.8-5.4-4.4 7-.3z"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="15" rx="2"/><path d="M8 3v5m8-5v5M4 10h16"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m14 5-7 7 7 7"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+</svg>
+<a class="skip" href="#content-start">Skip to app content</a>
+<div class="shell">
+  <p id="feedback" aria-live="polite" role="status" hidden></p>
+  <main id="content-start">
+    <section class="view" id="community-view" data-screen="community" aria-labelledby="community-title">
+      <header class="screen-head"><h1 id="community-title">Your community</h1></header>
+      <nav class="shortcuts" aria-label="Community sections">
+        <a href="#clubs"><svg><use href="#i-club"/></svg>Clubs</a>
+        <a href="#events"><svg><use href="#i-calendar"/></svg>Events</a>
+        <a href="#people"><svg><use href="#i-people"/></svg>People</a>
+        <a href="#houses"><svg><use href="#i-home"/></svg>Houses</a>
+        <a href="#travel" class="selected"><svg><use href="#i-travel"/></svg>Travel</a>
+      </nav>
+      <div class="section-label"><h2>Explore Cohabs Travel</h2><a href="#travel" aria-label="Open Cohabs Travel"><svg><use href="#i-right"/></svg></a></div>
+      <a href="#travel" class="feature-card"><img src="/art/two-homes.webp" width="800" height="533" alt=""><span class="feature-text"><strong>Swap rooms</strong><small>Travel within the Cohabs community</small></span></a>
+      <a class="row-link" href="#trips"><span>My swaps</span><svg><use href="#i-right"/></svg></a>
+      <a class="row-link" href="#credits"><span>Travel credits</span><svg><use href="#i-right"/></svg></a>
+    </section>
+    <section class="view" id="travel-view" data-screen="travel" aria-labelledby="travel-title" hidden>
+      <header class="screen-head compact"><a class="back" href="#community" aria-label="Back to community"><svg><use href="#i-left"/></svg></a><h1 id="travel-title">Cohabs Travel</h1></header>
+      <nav class="travel-tabs" aria-label="Travel sections"><a href="#travel" aria-current="page">Explore</a><a href="#trips">My swaps</a><a href="#credits">Credits</a></nav>
+      <div class="section-label"><h2 id="offer-title">Available rooms</h2><a class="icon-button" href="#offer" aria-label="Offer your room"><svg><use href="#i-plus"/></svg></a></div>
+      <div id="listings" class="listings"></div>
+      <a href="#offer" class="button subtle">Offer your room</a>
+    </section>
+    <section class="view" id="room-view" data-screen="room" aria-labelledby="room-title" hidden>
+      <header class="screen-head compact"><a class="back" href="#travel" aria-label="Back to Travel"><svg><use href="#i-left"/></svg></a><h1 id="room-title">Room details</h1></header>
+      <div id="room-detail"></div>
+    </section>
+    <section class="view" id="trips-view" data-screen="trips" aria-labelledby="trip-title" hidden>
+      <header class="screen-head compact"><a class="back" href="#travel" aria-label="Back to Travel"><svg><use href="#i-left"/></svg></a><h1 id="trip-title">My swaps</h1></header>
+      <nav class="travel-tabs" aria-label="Travel sections"><a href="#travel">Explore</a><a href="#trips" aria-current="page">My swaps</a><a href="#credits">Credits</a></nav>
+      <div id="swaps"></div>
+    </section>
+    <section class="view" id="offer-view" data-screen="offer" aria-labelledby="offer-form-title" hidden>
+      <header class="screen-head compact"><a class="back" href="#travel" aria-label="Back to Travel"><svg><use href="#i-left"/></svg></a><h1 id="offer-form-title">Offer your room</h1></header>
+      <form id="offer-form" class="form panel">
+        <p id="room-owner" class="muted"></p>
         <div class="dates"><label>Arrival<input type="date" name="start" value="2027-02-19" required></label><label>Checkout<input type="date" name="end" value="2027-02-22" required></label></div>
-        <label>Destination<select name="destination" required><option>New York</option><option>Brussels</option><option>Paris</option></select></label>
+        <label>Destination<select name="destination" required></select></label>
         <label>Offer type<select name="mode"><option value="swap">Direct swap</option><option value="both">Direct swap + credits preview</option><option value="credits">Credits preview only</option></select></label>
-        <button id="publish" type="submit" disabled>Publish availability</button>
-      </form></section>
-      <section class="panel credits"><p class="eyebrow">Concept preview</p><h2>Host now. Travel later.</h2><p>One night hosted could earn one night to use on another trip.</p><div id="credits"></div><small>Illustrative only. No live balance, money or settlement.</small></section>
-    </aside>
-  </div>
-<section class="faq" aria-labelledby="faq-title"><p class="eyebrow">Good to know</p><h2 id="faq-title">How Travel works</h2>
-  <details><summary>Do I give up my room when I swap?</summary><p>No. A direct swap is for a set number of nights. Both members keep their own room as their home base.</p></details>
-  <details><summary>Who can see my check-in details?</summary><p>Only participants after both accept. This demo shows fictional instructions and never issues a key or code.</p></details>
-  <details><summary>Can I earn credits now?</summary><p>Not in this demo. The preview shows how hosting today could earn nights to use on a later trip. No balances or charges are real.</p></details>
-</section>
-</main>
-<footer>Cohabs Travel is an independent demo. No real rooms, payments or door access.</footer>
+        <button id="publish" type="submit" class="button" disabled>Publish availability</button>
+      </form>
+    </section>
+    <section class="view" id="credits-view" data-screen="credits" aria-labelledby="credits-title" hidden>
+      <header class="screen-head compact"><a class="back" href="#travel" aria-label="Back to Travel"><svg><use href="#i-left"/></svg></a><h1 id="credits-title">Travel credits</h1></header>
+      <nav class="travel-tabs" aria-label="Travel sections"><a href="#travel">Explore</a><a href="#trips">My swaps</a><a href="#credits" aria-current="page">Credits</a></nav>
+      <section class="panel mint"><span class="status-tag">Preview</span><h2>Host now, travel later</h2><p>One night hosted could earn one night to use on another trip.</p><div id="credits"></div></section>
+    </section>
+    <section class="view" id="feed-view" data-screen="feed" aria-labelledby="feed-title" hidden>
+      <header class="screen-head"><h1 id="feed-title">Feed</h1></header>
+      <div class="section-label"><h2>Community</h2><a href="#community" aria-label="Open community"><svg><use href="#i-right"/></svg></a></div>
+      <a href="#travel" class="feature-card"><img src="/art/two-homes.webp" width="800" height="533" alt=""><span class="feature-text"><strong>Cohabs Travel</strong><small>Explore room swaps</small></span></a>
+    </section>
+    <section class="view" id="house-view" data-screen="house" aria-labelledby="house-title" hidden>
+      <header class="screen-head"><h1 id="house-title">Your house</h1></header><div id="my-house"></div>
+      <a href="#offer" class="button">Offer your room</a>
+    </section>
+    <section class="view" id="messages-view" data-screen="messages" aria-labelledby="messages-title" hidden>
+      <header class="screen-head"><h1 id="messages-title">Chat</h1></header><div id="inbox"></div>
+    </section>
+    <section class="view" id="you-view" data-screen="you" aria-labelledby="you-title" hidden>
+      <header class="screen-head"><h1 id="you-title">You</h1></header>
+      <div class="profile panel"><span class="profile-icon" aria-hidden="true"><svg><use href="#i-you"/></svg></span><h2 id="who">Demo member</h2><a href="#trips" class="row-link">My swaps<svg><use href="#i-right"/></svg></a><a href="#credits" class="row-link">Travel credits<svg><use href="#i-right"/></svg></a></div>
+      <details class="demo-controls" open><summary>Prototype controls</summary><label>Demo persona<select id="persona" aria-label="Demo persona"><option value="">Choose a persona</option></select></label><button id="reset" type="button" class="button subtle" hidden>Reset demo</button></details>
+    </section>
+    <section class="view" id="directory-view" data-screen="directory" aria-labelledby="directory-title" hidden>
+      <header class="screen-head compact"><a class="back" href="#community" aria-label="Back to community"><svg><use href="#i-left"/></svg></a><h1 id="directory-title">Community</h1></header><div id="directory"></div>
+    </section>
+  </main>
+  <nav class="tabbar" aria-label="App navigation">
+    <a href="#feed" data-tab="feed"><svg><use href="#i-feed"/></svg>Feed</a>
+    <a href="#house" data-tab="house"><svg><use href="#i-home"/></svg>Home</a>
+    <a href="#messages" data-tab="messages"><svg><use href="#i-chat"/></svg>Chat</a>
+    <a href="#community" data-tab="community"><svg><use href="#i-people"/></svg>Community</a>
+    <a href="#you" data-tab="you"><svg><use href="#i-you"/></svg>You</a>
+  </nav>
+</div>
 </body></html>
