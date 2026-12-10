@@ -9,21 +9,21 @@
 <body>
 <a class="skip" href="#main">Skip to Travel</a>
 <header class="mast">
-  <div class="brand"><span class="mark" aria-hidden="true">CT</span><div><span>Cohabs Travel</span><small>Independent hackathon prototype</small></div></div>
+  <div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 32 32" width="25" height="25" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15 11 8l7 7M7 14v10h7m14-7-7 7-7-7m11 1V8h-7"/></svg></span><div class="wordmark"><span>cohabs<span class="brand-travel"> travel</span></span><small>Independent hackathon concept</small></div></div>
   <label class="persona">Demo persona <select id="persona" aria-label="Demo persona"><option value="">Choose a persona</option></select></label>
 </header>
 <main id="main">
   <section class="hero" aria-labelledby="headline">
     <div><p class="eyebrow">Community / Travel</p><h1 id="headline">Your room stays home.<br>You don’t have to.</h1><p>Temporarily swap rooms with another verified member, while keeping your place at home.</p>
     <a class="button" href="#offers">Explore rooms</a></div>
-    <div class="route" aria-label="Illustrative exchange between Brussels and New York"><span>BRU <small>Brussels</small></span><i aria-hidden="true">⇄</i><span>NYC <small>New York</small></span></div>
+    <div class="hero-visual"><img src="/art/two-homes.webp" width="800" height="533" alt="Illustration of fictional Brussels and New York homes connected by an arc"><div class="route" aria-label="Illustrative exchange between Brussels and New York"><span>Brussels</span><i aria-hidden="true">⇄</i><span>New York</span></div></div>
   </section>
   <section class="statusline" aria-label="Demo status"><span class="pill">Synthetic data</span><span id="who">No persona selected</span><button id="reset" type="button" class="quiet" hidden>Reset demo</button></section>
   <p id="feedback" aria-live="polite" role="status"></p>
   <div class="columns">
     <div class="primary">
-      <section id="offers" aria-labelledby="offer-title"><p class="eyebrow">01 / Discover</p><h2 id="offer-title">Rooms open for a swap</h2><p class="muted">Dates, rooms and rules are fictional for this demo.</p><div id="listings" class="cards"></div></section>
-      <section id="trips" aria-labelledby="trip-title"><p class="eyebrow">02 / Confirm</p><h2 id="trip-title">Your swaps</h2><div id="swaps"></div></section>
+      <section id="offers" aria-labelledby="offer-title"><p class="eyebrow">01 / Discover</p><h2 id="offer-title">Explore rooms</h2><p class="muted">Find a room and check the dates and house rules.</p><div id="listings" class="cards"></div></section>
+      <section id="trips" aria-labelledby="trip-title"><p class="eyebrow">02 / Confirm</p><h2 id="trip-title">Your swaps</h2><p class="muted">Both members accept before check-in details appear.</p><div id="swaps"></div></section>
     </div>
     <aside aria-label="List your room and preview credits">
       <section class="panel"><p class="eyebrow">For hosts</p><h2>Offer your room</h2>
@@ -37,6 +37,11 @@
       <section class="panel credits"><p class="eyebrow">Concept preview</p><h2>Host now. Travel later.</h2><p>One night hosted could earn one night to use on another trip.</p><div id="credits"></div><small>Illustrative only. No live balance, money or settlement.</small></section>
     </aside>
   </div>
+<section class="faq" aria-labelledby="faq-title"><p class="eyebrow">Good to know</p><h2 id="faq-title">How Travel works</h2>
+  <details><summary>Do I give up my room when I swap?</summary><p>No. A direct swap is for a set number of nights. Both members keep their own room as their home base.</p></details>
+  <details><summary>Who can see my check-in details?</summary><p>Only participants after both accept. This demo shows fictional instructions and never issues a key or code.</p></details>
+  <details><summary>Can I earn credits now?</summary><p>Not in this demo. The preview shows how hosting today could earn nights to use on a later trip. No balances or charges are real.</p></details>
+</section>
 </main>
 <footer>Cohabs Travel is an independent demo. No real rooms, payments or door access.</footer>
 </body></html>

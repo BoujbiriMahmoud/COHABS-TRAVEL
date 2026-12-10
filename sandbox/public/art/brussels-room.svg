@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450">
+<title>Illustration of a fictional Brussels bedroom</title>
+<defs><linearGradient id="wall" x2="0" y2="1"><stop stop-color="#f8e6d3"/><stop offset="1" stop-color="#e6c6aa"/></linearGradient><linearGradient id="glass" x2="0" y2="1"><stop stop-color="#f9d1a5"/><stop offset="1" stop-color="#f6e8cb"/></linearGradient></defs>
+<path fill="url(#wall)" d="M0 0h800v450H0z"/><path fill="#bc795e" d="M0 315h800v135H0z"/><path d="M0 315h800M0 367h800M0 420h800" stroke="#996550" stroke-width="2" opacity=".55"/>
+<path fill="#794a3a" d="M55 315V115a76 76 0 0 1 152 0v200z"/><path fill="url(#glass)" d="M66 303V116a65 65 0 0 1 130 0v187z"/>
+<path d="M66 173h130M131 52v252" stroke="#96614a" stroke-width="6"/><path d="M73 292v-51h18v-14h14v34h16v31M146 292v-38h13v-19h15v12h17v45" fill="#c38468" opacity=".75"/><path d="M81 174h108" stroke="#e7a980" opacity=".6" stroke-width="2"/>
+<ellipse cx="432" cy="404" rx="279" ry="37" fill="#dcae82"/>
+<path d="M270 331V179q0-24 24-24h237q24 0 24 24v152" fill="#9c523c"/>
+<path d="M291 305v-99q0-11 13-11h104q12 0 12 12v99m12 0v-99q0-12 13-12h87q13 0 13 12v99" fill="#f3e3ce"/>
+<path d="M250 291q0-16 19-16h294q19 0 19 16v83H250z" fill="#e1a58d"/>
+<path d="M250 314h332v58H250z" fill="#f4d0b6"/><path d="M263 315h102v57H263z" fill="#356150"/>
+<path d="M280 372v33m274-33v33" stroke="#754232" stroke-width="10" stroke-linecap="round"/>
+<path d="M618 338h105v45H618z" fill="#855741"/><path d="M628 381v22m86-22v22" stroke="#6b4937" stroke-width="6"/><path d="M631 353h80" stroke="#d7a985" stroke-width="3"/><circle cx="672" cy="366" r="3" fill="#e2bb8a"/>
+<path d="M646 331h52m-26 0v-60" stroke="#715040" stroke-width="6"/><path d="M635 277h74l-14-51h-45z" fill="#f4ca83"/>
+<path d="M740 356h38l-8 43h-22z" fill="#b35442"/><path d="M760 356v-59m0 45q-9-24-26-26m26 20q11-32 28-35" stroke="#315648" stroke-width="4" fill="none"/><path d="M750 321q-19-2-20-20 21 5 20 20m12-10q-8-25 8-34 7 20-8 34m7 20q4-27 21-26 1 18-21 26" fill="#4a7252"/>
+<rect x="591" y="75" width="86" height="103" rx="3" fill="#84533f"/><path d="M599 83h70v87h-70z" fill="#f8e5c4"/><circle cx="645" cy="107" r="13" fill="#d47f62"/><path d="M603 153l19-36 19 20 13-18 12 34z" fill="#59806b"/>
+</svg>

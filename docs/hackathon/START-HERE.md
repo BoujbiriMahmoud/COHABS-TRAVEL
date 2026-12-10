@@ -6,6 +6,7 @@
 - What Cohabs uses, what is unknown, and real-pilot gates: [Discovery and feasibility](DISCOVERY-FEASIBILITY.md).
 - Spoken script, slide copy and backup: [Pitch](PITCH.md).
 - Commands, exact local demo and checks: [Sandbox README](../../sandbox/README.md).
+- Latest verification and jury app Q&A: [App QA](APP-QA.md).
 
 ## Current contract in 80 words
 One verified fictional Brussels/New York pair; one reciprocal date window. List own room → request another → each accepts destination rules → confirmed → private mock check-in. Credits are a static “host now, travel later” illustration. No live Cohabs, payment, keys, data or feeds. Node fallback in Docker, one in-memory process. Retain the prototype as a reference until organizer approves reuse. No merge to `main` or `dev` without review.

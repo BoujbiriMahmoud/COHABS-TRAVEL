@@ -136,3 +136,13 @@ test('cross-origin writes and disabled resets are rejected', async (t) => {
   const host = await persona('brussels');
   assert.equal((await host.post('/api/reset')).status, 403);
 });
+
+test('reset capability is not advertised when disabled or for other personas', async (t) => {
+  const disabled = await setup(t, { allowReset: false });
+  const disabledBrussels = await disabled.persona('brussels');
+  assert.equal((await disabledBrussels.get()).data.canReset, false);
+  const enabled = await setup(t);
+  const [brussels, outsider] = await Promise.all(['brussels', 'outsider'].map(enabled.persona));
+  assert.equal((await brussels.get()).data.canReset, true);
+  assert.equal((await outsider.get()).data.canReset, false);
+});

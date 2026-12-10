@@ -31,14 +31,39 @@ try:
             Path(captures).mkdir(parents=True, exist_ok=True)
         for i, page in enumerate((desktop, mobile), 1):
             errors = []
+            failed = []
+            page.on("response", lambda response: failed.append(response.url) if response.status >= 400 and "/api/" not in response.url else None)
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.route("**/*", lambda route: route.continue_()
                        if route.request.url.startswith(root + "/") else route.abort())
             page.goto(root)
             selector = page.get_by_label("Demo persona")
             expect(selector).to_have_value("brussels")
+            expect(page.locator(".brand")).to_contain_text("cohabs travel")
+            assert page.locator(".hero-visual img").evaluate("img => img.complete && img.naturalWidth > 0")
+            assert page.locator(".room-art").first.evaluate("img => img.complete && img.naturalWidth > 0")
+            axe_path = os.environ.get("AXE_PATH")
+            if axe_path:
+                page.route(root + "/__local_a11y.js", lambda route: route.fulfill(
+                    path=axe_path, content_type="application/javascript"))
+                page.add_script_tag(url=root + "/__local_a11y.js")
+                audit = page.evaluate("""async () => (await axe.run(document, {runOnly:
+                    {type:"tag",values:["wcag2a","wcag2aa","wcag21a","wcag21aa"]}}))
+                    .violations.map(v=>[v.id,v.nodes.map(n=>n.target)])""")
+                assert not audit, audit
+            if captures:
+                page.screenshot(path=f"{captures}/run-{i}-00-home.png", full_page=False)
+            page.get_by_text("Can I earn credits now?", exact=True).focus()
+            page.keyboard.press("Enter")
+            expect(page.get_by_text("Not in this demo.", exact=False)).to_be_visible()
+            page.keyboard.press("Enter")
+            expect(page.get_by_text("Not in this demo.", exact=False)).to_be_hidden()
             page.get_by_role("button", name="Reset demo").click()
             expect(page.get_by_text("Demo reset to the seeded Brussels offer.")).to_be_visible()
+            page.locator('input[name="end"]').fill("2027-02-18")
+            page.get_by_role("button", name="Publish availability").click()
+            expect(page.get_by_text("A stay must last 1 to 30 nights.")).to_be_visible()
+            page.locator('input[name="end"]').fill("2027-02-22")
             page.get_by_role("button", name="Publish availability").click()
             expect(page.get_by_text("Availability posted.")).to_be_visible()
             expect(page.get_by_text("Feb 19, 2027 to Feb 22, 2027", exact=True)).to_be_visible()
@@ -63,7 +88,7 @@ try:
             expect(trips.get_by_text("Confirmed", exact=True)).to_be_visible()
             expect(trips.get_by_text("Prototype check-in")).to_be_visible()
             if captures:
-                page.screenshot(path=f"{captures}/run-{i}-03-confirm.png", full_page=True)
+                trips.screenshot(path=f"{captures}/run-{i}-03-confirm.png")
             trips.get_by_role("button", name="Record mock check-in").click()
             expect(trips.get_by_text("Mock check-in recorded.")).to_be_visible()
             if captures:
@@ -75,6 +100,7 @@ try:
             expect(page.get_by_text("Illustrative only.", exact=False)).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
             assert not errors, errors
+            assert not failed, failed
             print(f"PASS Chromium {'desktop' if i == 1 else 'mobile'}: reset, publish, request, both accept, check in, outsider denied, credits preview")
         browser.close()
 finally:

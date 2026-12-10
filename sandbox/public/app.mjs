@@ -64,7 +64,7 @@ function render() {
   persona.value = actor?.id || '';
   persona.options[0].disabled = true;
   $('who').textContent = actor ? 'Viewing as ' + actor.name + ' · ' + actor.city : 'Choose a persona to begin';
-  $('reset').hidden = actor?.id !== 'brussels';
+  $('reset').hidden = !state.canReset;
   $('publish').disabled = !actor;
   const form = $('offer-form');
   const currentRoom = rooms.find((r) => r.id === actor?.roomId);
@@ -77,24 +77,33 @@ function render() {
   const offerContainer = $('listings');
   offerContainer.replaceChildren();
   if (!listings.length) offerContainer.append(node('p', 'No open rooms in the demo yet.', 'empty'));
-  for (const offer of listings) {
+  for (const offer of [...listings].sort((a, b) => Number(a.status === 'booked') - Number(b.status === 'booked'))) {
     const room = rooms.find((r) => r.id === offer.roomId);
     const card = node('article', '', 'card');
     const top = node('div', '', 'cardtop');
     top.append(node('h3', room?.name || 'Demo room'), node('span', offer.status === 'open' ? 'Available' : 'Booked', 'pill'));
+    if (room?.id === 'room-brussels') {
+      const art = node('img', '', 'room-art');
+      art.src = '/art/brussels-room.svg';
+      art.alt = 'Generated illustration of a fictional Brussels bedroom';
+      art.width = 800; art.height = 450;
+      card.append(art);
+    }
     card.append(top, node('p', room?.description || '', 'muted'),
       node('p', formatDate(offer.start) + ' to ' + formatDate(offer.end), 'mini'),
       node('p', 'Destination: ' + offer.destination, 'mini'), roomRules(room));
     const requested = swaps.some((swap) => swap.listingId === offer.id);
     if (offer.mode === 'credits') card.append(node('p', 'Travel Credits preview only.', 'mini'));
+    else if (requested) card.append(node('a', 'View this in Your swaps', 'text-link'));
     else if (actor?.id === offer.memberId) card.append(node('p', 'Your listing', 'mini'));
-    else if (requested) card.append(node('p', 'See Your swaps below for this request.', 'mini'));
     else if (actor?.city === offer.destination && offer.status === 'open') {
       card.append(button('Request reciprocal swap', () =>
         action('/api/swaps', { listingId: offer.id }, 'Swap requested. Each member still needs to accept.', 'trip-title')));
     } else if (actor && offer.status === 'open') {
       card.append(node('p', 'This direct swap needs a room in ' + offer.destination + '.', 'mini'));
     }
+    const tripLink = card.querySelector('.text-link');
+    if (tripLink) tripLink.href = '#trips';
     offerContainer.append(card);
   }
 

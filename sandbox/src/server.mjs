@@ -145,6 +145,7 @@ export function buildServer({ publicDir = bundledPublicDir, allowReset = true } 
       .map((swap) => swap.status === 'confirmed' ? { ...swap, checkIn } : { ...swap }) : [];
     return {
       actor, members: MEMBER_DATA, rooms: ROOM_DATA, listings: [...listings.values()],
+      canReset: allowReset && memberId === 'brussels',
       swaps: visibleSwaps, credits,
     };
   }
