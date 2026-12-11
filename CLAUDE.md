@@ -1,3 +1,43 @@
 # Claude project instructions
 
 Read and follow [AGENTS.md](AGENTS.md), [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) and relevant requirements before making changes. AGENTS.md is the shared source of truth for all AI assistants. Do not create conflicting architecture or independently activate paid services. Work through a task branch and report tests, limitations and unresolved decisions.
+
+# Cohabs Travel — Claude Code
+
+Follow AGENTS.md as the shared source of development instructions.
+
+Read the relevant knowledge index, functional requirements and latest handoff before implementation.
+
+Primary responsibility: frontend, UI/UX and product experience.
+
+Coordinate with Codex through GitHub tasks and handoffs.
+
+Minimize token consumption through selective file retrieval. Avoid duplicate work and unnecessary research.
+
+Use Docker, synthetic data and zero-cost dependencies.
+
+Never modify shared branches directly or merge without approval.
+
+Use separate Git worktrees for parallel agent development.
+
+Report actual test results, assumptions and blockers.
+
+Never disclose private project information or credentials to unauthorized external services.
+
+Shared knowledge and context management
+
+Technical source of truth:
+https://github.com/BoujbiriMahmoud/COHABS-TRAVEL
+
+Business and research workspace:
+https://drive.google.com/drive/folders/17hw51DN58uwae6IYTnnAc6mjSzMFBOkc
+
+Follow MASTER-AI-CONTEXT.md when accessible.
+
+Start with docs/hackathon/START-HERE.md for the current prototype. Use docs/START-HERE.md when available, or retrieve it from the docs/knowledge-base branch.
+
+Read only task-relevant documentation and source code. Reuse previously retrieved context within the session.
+
+Record decisions, implementation progress and test results in GitHub rather than relying on conversation history.
+
+If external resources are inaccessible, report the limitation without inventing their contents.
