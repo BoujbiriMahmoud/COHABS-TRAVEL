@@ -32,3 +32,29 @@ CREATE TABLE IF NOT EXISTS confirmed_room_periods (
 CREATE TABLE IF NOT EXISTS travel_setup (
     key TEXT PRIMARY KEY
 ) STRICT;
+
+CREATE TABLE IF NOT EXISTS travel_publication_fingerprints (
+    availability_id TEXT PRIMARY KEY REFERENCES travel_availability(id),
+    fingerprint TEXT NOT NULL
+) STRICT;
+
+CREATE TRIGGER IF NOT EXISTS travel_availability_no_overlap_insert
+BEFORE INSERT ON travel_availability
+WHEN EXISTS (
+    SELECT 1 FROM travel_availability
+    WHERE room_id = NEW.room_id AND start_date < NEW.checkout_date AND NEW.start_date < checkout_date
+)
+BEGIN
+    SELECT RAISE(ABORT, 'travel_availability_overlap');
+END;
+
+CREATE TRIGGER IF NOT EXISTS travel_availability_no_overlap_update
+BEFORE UPDATE OF room_id, start_date, checkout_date ON travel_availability
+WHEN EXISTS (
+    SELECT 1 FROM travel_availability
+    WHERE id <> OLD.id AND room_id = NEW.room_id
+      AND start_date < NEW.checkout_date AND NEW.start_date < checkout_date
+)
+BEGIN
+    SELECT RAISE(ABORT, 'travel_availability_overlap');
+END;

@@ -2,6 +2,8 @@
 
 Applies to all contributors and assistants (ChatGPT, Claude and others). Read README, CONTRIBUTING, SECURITY and relevant docs before changing code. Human-approved requirements and decisions take precedence.
 
+For Sprint 1, use the [shared environment](docs/environment.md) and [Travel API contract](docs/sprint-1-travel.md#api-contract). The approved baseline is `feat/travel-marketplace` at `29e78bf` and its subsequent reconciled commits. Codex owns the API, data, infrastructure and security. Claude owns the frontend, UI/UX and mobile testing. Agree on any contract change before implementing it. Coordinate edits in the shared worktree, and obtain owner approval before activating another backend or changing the live ports, database or frontend watch target.
+
 - Product: Cohabs Travel is a proposed feature within the Cohabs app, demonstrated as a standalone mobile-first module.
 - Proposed stack: TypeScript, React/Vite, Node.js/Fastify, PostgreSQL, Drizzle, Zod, pnpm, Docker Compose. Confirm versions and adapt to organizer sandbox; no speculative production integrations.
 - Keep domain logic independent of member/property/authentication, payment, access and cleaning adapters. Mock by default. Cohabs is authoritative for member/room records; use authorized read-only interfaces unless explicitly approved.

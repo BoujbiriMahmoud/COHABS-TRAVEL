@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
@@ -21,7 +22,8 @@ export type OrganizerSnapshot = {
   residents: Resident[];
 };
 
-type ApprovedMedia = { houseId: string; cover?: string; gallery?: string[] };
+type ApprovedImage = { file: string; sha256: string };
+type ApprovedMedia = { houseId: string; cover?: ApprovedImage; gallery?: ApprovedImage[] };
 type MediaFile = { path: string; contentType: string; houseId: string };
 const imageTypes: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 
@@ -42,7 +44,7 @@ export function createCatalogue(snapshot: OrganizerSnapshot, approvals: Approved
     houses.set(house.houseId, { ...house, media: { houseId: house.houseId, coverUrl: null, galleryUrls: [] } });
   }
 
-  function mediaUrl(filename: string, houseId: string) {
+  function mediaUrl({ file: filename, sha256 }: ApprovedImage, houseId: string) {
     if (!root || !/^[a-z0-9][a-z0-9._-]{0,127}\.(jpg|jpeg|png|webp)$/i.test(filename)) {
       throw new Error('Approved media must name a local JPG, PNG or WebP file.');
     }
@@ -50,6 +52,9 @@ export function createCatalogue(snapshot: OrganizerSnapshot, approvals: Approved
     if (existing && existing.houseId !== houseId) throw new Error('A photo approval can belong to only one house.');
     const file = realpathSync(join(root, filename));
     if (dirname(file) !== root || !statSync(file).isFile()) throw new Error('Invalid approved house image path.');
+    if (!/^[a-f0-9]{64}$/.test(sha256) || createHash('sha256').update(readFileSync(file)).digest('hex') !== sha256) {
+      throw new Error('Approved house image checksum does not match the manifest.');
+    }
     mediaFiles.set(filename, { houseId, path: file, contentType: imageTypes[filename.split('.').at(-1)!.toLowerCase()] });
     return '/api/travel/media/' + filename;
   }

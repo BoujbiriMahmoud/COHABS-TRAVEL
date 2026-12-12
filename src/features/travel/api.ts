@@ -2,8 +2,8 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
 import type { Marketplace, MyRoom, Problem, PublishAvailability, TravelStay } from './model';
+import { readSession, writeSession } from './session-storage';
 
-const sessionKey = 'cohabs-travel-demo-session';
 let session: Promise<string> | undefined;
 
 function apiOrigin() {
@@ -18,10 +18,12 @@ export function mediaUrl(path: string) {
 
 export class TravelApiError extends Error {
   readonly code: string;
+  readonly field?: Problem['field'];
 
   constructor(problem: Problem) {
     super(problem.message);
     this.code = problem.code;
+    this.field = problem.field;
   }
 }
 
@@ -32,7 +34,9 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     const response = await fetch(apiOrigin() + '/api/travel' + path, { ...options, signal: controller.signal });
     const body = await response.json();
     if (!response.ok) {
-      throw new TravelApiError({ code: body.code ?? 'server_error', message: body.message ?? 'Travel is unavailable. Try again.' });
+      throw new TravelApiError({
+        code: body.code ?? 'server_error', message: body.message ?? 'Travel is unavailable. Try again.', field: body.field,
+      });
     }
     return body as T;
   } catch (error) {
@@ -43,31 +47,19 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   }
 }
 
-function webSession(token?: string) {
-  if (Platform.OS !== 'web') return null;
-  try {
-    if (token) globalThis.sessionStorage.setItem(sessionKey, token);
-    return globalThis.sessionStorage.getItem(sessionKey);
-  } catch {
-    return null;
-  }
-}
-
 function discardSession() {
   session = undefined;
-  if (Platform.OS === 'web') {
-    try { globalThis.sessionStorage.removeItem(sessionKey); } catch { /* session storage may be unavailable */ }
-  }
+  writeSession(null);
 }
 
 function getSession() {
   session ??= (async () => {
-    const saved = webSession();
+    const saved = readSession();
     if (saved) return saved;
     const result = await request<{ token: string }>('/demo/session', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
     });
-    webSession(result.token);
+    writeSession(result.token);
     return result.token;
   })().catch((error: unknown) => {
     session = undefined;

@@ -8,7 +8,7 @@ Follow AGENTS.md as the shared source of development instructions.
 
 Read the relevant knowledge index, functional requirements and latest handoff before implementation.
 
-Primary responsibility: frontend, UI/UX and product experience.
+Claude owns the frontend, UI/UX and mobile testing. Codex owns the API, data, infrastructure and security. Use the [shared environment](docs/environment.md) and [Travel API contract](docs/sprint-1-travel.md#api-contract) on `feat/travel-marketplace` from approved baseline `29e78bf`. Bring backend and API contract changes to Codex through the shared handoff before editing.
 
 Coordinate with Codex through GitHub tasks and handoffs.
 
@@ -18,7 +18,7 @@ Use Docker, synthetic data and zero-cost dependencies.
 
 Never modify shared branches directly or merge without approval.
 
-Use separate Git worktrees for parallel agent development.
+Use the authoritative worktree for live development. Coordinate file changes before parallel work. Keep the preserved `feat/travel-api` worktree offline unless the owner approves a separate test environment.
 
 Report actual test results, assumptions and blockers.
 

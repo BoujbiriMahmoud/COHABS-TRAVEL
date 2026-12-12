@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 
 import {
-  addDays, localDate, MAX_STAY_NIGHTS, nightsBetween, validateRange,
+  addDays, localDate, MAX_STAY_NIGHTS, MIN_STAY_NIGHTS, nightsBetween, validateRange,
   type AvailabilityLimits, type Conflict, type Marketplace, type MyRoom, type PublishAvailability,
-  type RoomAttributes, type TravelStay,
+  type Problem, type RoomAttributes, type TravelStay,
 } from '../../src/features/travel/model.ts';
 import type { Catalogue, Resident } from './catalogue.ts';
 
@@ -26,16 +26,24 @@ const unavailableRoom = 'You need an eligible room on an active lease to publish
 export class TravelError extends Error {
   readonly status: number;
   readonly code: string;
+  readonly field?: Problem['field'];
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, field?: Problem['field']) {
     super(message);
     this.status = status;
     this.code = code;
+    this.field = field;
   }
 }
 
 function hashToken(token: string) {
   return createHash('sha256').update(token).digest('hex');
+}
+
+function publicationFingerprint(input: PublishAvailability) {
+  return createHash('sha256')
+    .update(JSON.stringify([input.startDate, input.checkoutDate, input.hostingConfirmed]))
+    .digest('hex');
 }
 
 function publicRoom(resident: Resident): RoomAttributes {
@@ -56,9 +64,9 @@ export class TravelStore {
     this.catalogue = catalogue;
     this.now = now;
     this.db = new DatabaseSync(filename);
-    this.db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
-    this.db.exec(readFileSync('server/travel/schema.sql', 'utf8'));
+    this.db.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL;');
     this.transaction(() => {
+      this.db.exec(readFileSync('server/travel/schema.sql', 'utf8'));
       const marker = this.db.prepare("INSERT OR IGNORE INTO travel_setup VALUES ('demo-seed-v1')").run();
       if (marker.changes !== 1) return;
       let offset = 2;
@@ -119,20 +127,26 @@ export class TravelStore {
     return typeof key === 'string' && (this.catalogue.residents.has(key) || key === 'demo-ineligible') ? key : null;
   }
 
-  private limits(resident: Resident, today: string): AvailabilityLimits {
+  private limits(resident: Resident, today: string, timezone: string): AvailabilityLimits {
     const availability = this.db.prepare(
       "SELECT start_date AS startDate, checkout_date AS checkoutDate, 'availability' AS kind " +
       'FROM travel_availability WHERE room_id=? AND checkout_date>? ' +
       "UNION ALL SELECT start_date, checkout_date, 'booking' FROM confirmed_room_periods WHERE room_id=? AND checkout_date>?",
     ).all(resident.roomId, today, resident.roomId, today) as Conflict[];
-    return { earliestCheckIn: today, latestCheckout: resident.checkoutDate, maxNights: MAX_STAY_NIGHTS, conflicts: availability };
+    return {
+      today, timezone, earliestCheckIn: today, latestCheckout: resident.checkoutDate,
+      minNights: MIN_STAY_NIGHTS, maxNights: MAX_STAY_NIGHTS, conflicts: availability,
+    };
   }
 
   myRoom(memberKey: string): MyRoom {
     const eligibility = this.eligibility(memberKey);
     if (!eligibility) return { eligible: false, reason: unavailableRoom };
     const { resident, house, today } = eligibility;
-    return { eligible: true, house, room: { ...publicRoom(resident), label: resident.roomLabel }, limits: this.limits(resident, today) };
+    return {
+      eligible: true, house, room: { ...publicRoom(resident), label: resident.roomLabel },
+      limits: this.limits(resident, today, house.timezone),
+    };
   }
 
   private stay(row: AvailabilityRow): TravelStay | null {
@@ -179,21 +193,32 @@ export class TravelStore {
     return this.transaction(() => {
       const eligibility = this.eligibility(memberKey);
       if (!eligibility) throw new TravelError(403, 'ineligible', unavailableRoom);
-      if (input.hostingConfirmed !== true) throw new TravelError(422, 'consent', 'Confirm that your room will be available.');
-      const { resident, today } = eligibility;
-      const previous = this.db.prepare('SELECT * FROM travel_availability WHERE member_key=? AND request_key=?')
-        .get(memberKey, requestKey) as AvailabilityRow | undefined;
+      const { resident, house, today } = eligibility;
+      const fingerprint = publicationFingerprint(input);
+      const previous = this.db.prepare(
+        'SELECT a.*, f.fingerprint FROM travel_availability a ' +
+        'LEFT JOIN travel_publication_fingerprints f ON f.availability_id=a.id WHERE a.member_key=? AND a.request_key=?',
+      ).get(memberKey, requestKey) as (AvailabilityRow & { fingerprint: string | null }) | undefined;
       if (previous) {
-        if (previous.start_date !== input.startDate || previous.checkout_date !== input.checkoutDate) {
-          throw new TravelError(409, 'request_conflict', 'Start a new publication after changing the dates.');
+        const savedFingerprint = previous.fingerprint ?? publicationFingerprint({
+          startDate: previous.start_date, checkoutDate: previous.checkout_date, hostingConfirmed: true,
+        });
+        if (savedFingerprint !== fingerprint) {
+          throw new TravelError(409, 'request_conflict', 'Start a new publication after changing the request.', 'Idempotency-Key');
         }
-        return { stay: this.stay(previous)!, created: false };
+        const stay = this.stay(previous);
+        if (!stay) throw new TravelError(409, 'assignment_changed', 'Your room assignment changed. Reopen publishing and try again.');
+        return { stay, created: false };
       }
-      const problem = validateRange(input, this.limits(resident, today));
+      if (input.hostingConfirmed !== true) {
+        throw new TravelError(422, 'consent', 'Confirm that your room will be available.', 'hostingConfirmed');
+      }
+      const problem = validateRange(input, this.limits(resident, today, house.timezone));
       if (problem) {
-        throw new TravelError(problem.code.endsWith('_conflict') ? 409 : 422, problem.code, problem.message);
+        throw new TravelError(problem.code.endsWith('_conflict') ? 409 : 422, problem.code, problem.message, problem.field);
       }
       const row = this.insert(resident, input.startDate, input.checkoutDate, requestKey, 'demo-resident');
+      this.db.prepare('INSERT INTO travel_publication_fingerprints VALUES (?, ?)').run(row.id, fingerprint);
       return { stay: this.stay(row)!, created: true };
     });
   }

@@ -32,11 +32,13 @@ async function readJson(request: IncomingMessage): Promise<Record<string, unknow
 }
 
 function publishInput(body: Record<string, unknown>): PublishAvailability {
-  if (Object.keys(body).length !== 3 || typeof body.startDate !== 'string' ||
-      typeof body.checkoutDate !== 'string' || typeof body.hostingConfirmed !== 'boolean') {
-    throw new TravelError(400, 'invalid_fields', 'Send only check-in, checkout and hosting confirmation.');
-  }
-  return { startDate: body.startDate, checkoutDate: body.checkoutDate, hostingConfirmed: body.hostingConfirmed };
+  const { startDate, checkoutDate, hostingConfirmed, ...extra } = body;
+  const message = 'Send only check-in, checkout and hosting confirmation.';
+  if (Object.keys(extra).length) throw new TravelError(400, 'invalid_fields', message);
+  if (typeof startDate !== 'string') throw new TravelError(400, 'invalid_fields', message, 'startDate');
+  if (typeof checkoutDate !== 'string') throw new TravelError(400, 'invalid_fields', message, 'checkoutDate');
+  if (typeof hostingConfirmed !== 'boolean') throw new TravelError(400, 'invalid_fields', message, 'hostingConfirmed');
+  return { startDate, checkoutDate, hostingConfirmed };
 }
 
 export function createTravelServer(store: TravelStore, origins: Set<string>) {
@@ -102,7 +104,7 @@ export function createTravelServer(store: TravelStore, origins: Set<string>) {
       } else if (request.method === 'POST' && pathname === api + '/availability') {
         const key = request.headers['idempotency-key'];
         if (typeof key !== 'string' || !/^[a-z0-9_-]{8,120}$/i.test(key)) {
-          throw new TravelError(400, 'idempotency_key', 'Retry using a valid publication request.');
+          throw new TravelError(400, 'idempotency_key', 'Retry using a valid publication request.', 'Idempotency-Key');
         }
         const result = store.publish(memberKey, publishInput(await readJson(request)), key);
         json(response, result.created ? 201 : 200, result.stay);
@@ -111,7 +113,7 @@ export function createTravelServer(store: TravelStore, origins: Set<string>) {
       }
     } catch (error) {
       if (error instanceof TravelError) {
-        json(response, error.status, { code: error.code, message: error.message });
+        json(response, error.status, { code: error.code, message: error.message, field: error.field });
       } else {
         console.error('Travel request failed.');
         json(response, 500, { code: 'server_error', message: 'Travel is temporarily unavailable. Try again.' });

@@ -7,9 +7,9 @@ Community → Travel opens Available stays. The header plus follows the top-righ
 | Method and path | Request | Result |
 | --- | --- | --- |
 | POST `/api/travel/demo/session` | Empty JSON object | Short-lived bearer token for an assigned synthetic resident. The local demo gateway alternates two eligible fixture residents. |
-| GET `/api/travel/my-room` | Bearer token | Eligible assignment, room attributes, house media and limits, or an ineligibility reason. |
+| GET `/api/travel/my-room` | Bearer token | Eligible assignment, room attributes, house media and limits (`today`, `timezone`, `minNights`, `maxNights`, earliest arrival, latest checkout and conflicts), or an ineligibility reason. |
 | GET `/api/travel/availability` | Bearer token | Published `offers` from other eligible demo residents and separate `mine` records. |
-| POST `/api/travel/availability` | Bearer token, `Idempotency-Key` header, JSON with `startDate`, `checkoutDate` and `hostingConfirmed` | 201 after the durable insert or 200 when replaying the same successful request. Error bodies have `code` and `message`. |
+| POST `/api/travel/availability` | Bearer token, `Idempotency-Key` header, JSON with `startDate`, `checkoutDate` and `hostingConfirmed` | 201 after the durable insert or 200 when replaying the same successful request. Reusing the key with a different payload yields 409. Errors return `code`, `message` and, when attributable to one input, `field`. |
 
 Date coverage uses `[check-in, checkout)`. The house-local current calendar day determines the earliest check-in. The imported lease end is the latest checkout. The importer takes an earlier recorded move-out into account. A start day and its next calendar day count as one night regardless of DST. Confirmed booking conflicts are checked against the Travel reservation-block table. Sprint 1 provides no booking mutation interface.
 
@@ -28,7 +28,7 @@ For physical iPhone testing, use the same ignored `.env.expo-go.local` Wi-Fi add
 docker compose --env-file .env.expo-go.local -f compose.travel.yaml -f compose.travel-lan.yaml up -d travel-api
 ```
 
-The API listens on port 8083, the browser on 8081, and Expo Go on 8082. Run the existing Docker Compose Watch from the Sprint 1 worktree to sync `app` and `src` into the browser and Expo Go development containers. Expo Go retains its existing sign-in volume. The Travel SQLite volume retains publications across API restarts. A reopened native JavaScript session can receive a new synthetic demo resident.
+The [shared environment](environment.md) records the active worktree, ports, Docker volumes and ownership. The browser tab and the Expo Go project sandbox keep their demo token across reloads until it expires. The Travel SQLite volume retains publications across API restarts.
 
 ## Approved photos
 
@@ -40,13 +40,13 @@ When audited property covers arrive, place the optimized local files in `.local/
 [
   {
     "houseId": "<approved organizer houseId>",
-    "cover": "approved-property-cover.webp",
-    "gallery": ["approved-property-lounge.webp"]
+    "cover": { "file": "approved-property-cover.webp", "sha256": "<64 lowercase hexadecimal digits>" },
+    "gallery": [{ "file": "approved-property-lounge.webp", "sha256": "<64 lowercase hexadecimal digits>" }]
   }
 ]
 ```
 
-The API rejects unknown or duplicate house IDs, unsupported paths and missing files. Attach property photos that have explicit approval for this demo. The caption identifies the house photo, and the room details are separately identified as the synthetic lease assignment.
+The API rejects unknown or duplicate house IDs, unsupported paths, missing files and checksum mismatches. Attach property photos that have explicit approval for this demo. The caption identifies the house photo, and the room details identify the synthetic lease assignment. Claude’s illustrated cover set stays in the preserved worktree.
 
 ## Verification commands
 

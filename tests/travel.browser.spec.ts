@@ -15,12 +15,14 @@ async function capture(page: Page, info: TestInfo, file: string) {
 test('discovers and publishes a dated stay with refresh, retry and responsive layout', async ({ page }, info) => {
   const service = await testService();
   let failNextPublication = true;
+  let enrollments = 0;
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   try {
     await page.route('**/api/travel/**', async (route) => {
       const request = route.request();
       const local = new URL(request.url());
+      if (local.pathname === '/api/travel/demo/session' && request.method() === 'POST') enrollments++;
       if (request.method() === 'POST' && local.pathname === '/api/travel/availability' && failNextPublication) {
         failNextPublication = false;
         await route.fulfill({
@@ -59,6 +61,10 @@ test('discovers and publishes a dated stay with refresh, retry and responsive la
     const assigned = page.getByTestId('travel-assigned-room');
     await expect(assigned).toContainText('Demo House 1');
     await expect(assigned).toContainText('Room 1');
+    await page.reload();
+    await expect(assigned).toContainText('Demo House 1');
+    await expect(assigned).toContainText('Room 1');
+    expect(enrollments).toBe(1);
     await expect(assigned.locator('input, select, [contenteditable=true]')).toHaveCount(0);
     await checkWidth(page);
 

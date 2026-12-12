@@ -1,3 +1,4 @@
+export const MIN_STAY_NIGHTS = 1;
 export const MAX_STAY_NIGHTS = 14;
 
 export type DateRange = { startDate: string; checkoutDate: string };
@@ -21,8 +22,11 @@ export type RoomAttributes = {
 };
 
 export type AvailabilityLimits = {
+  today: string;
+  timezone: string;
   earliestCheckIn: string;
   latestCheckout: string;
+  minNights: number;
   maxNights: number;
   conflicts: Conflict[];
 };
@@ -41,7 +45,7 @@ export type TravelStay = DateRange & {
 
 export type Marketplace = { offers: TravelStay[]; mine: TravelStay[] };
 export type PublishAvailability = DateRange & { hostingConfirmed: boolean };
-export type Problem = { code: string; message: string };
+export type Problem = { code: string; message: string; field?: keyof PublishAvailability | 'Idempotency-Key' };
 
 const DAY_MS = 86_400_000;
 const isoPattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -83,19 +87,22 @@ export function hasAvailableNight(limits: AvailabilityLimits) {
 export function validateRange(range: DateRange, limits: AvailabilityLimits): Problem | null {
   const { startDate, checkoutDate } = range;
   if (!isDateOnly(startDate) || !isDateOnly(checkoutDate)) {
-    return { code: 'invalid_date', message: 'Select valid check-in and checkout dates.' };
+    return {
+      code: 'invalid_date', message: 'Select valid check-in and checkout dates.',
+      field: isDateOnly(startDate) ? 'checkoutDate' : 'startDate',
+    };
   }
   if (checkoutDate <= startDate) {
-    return { code: 'date_order', message: 'Checkout must be at least one night after check-in.' };
+    return { code: 'date_order', message: 'Checkout must be at least one night after check-in.', field: 'checkoutDate' };
   }
   if (startDate < limits.earliestCheckIn) {
-    return { code: 'too_early', message: 'Choose check-in from today or later within your lease.' };
+    return { code: 'too_early', message: 'Choose check-in from today or later within your lease.', field: 'startDate' };
   }
   if (checkoutDate > limits.latestCheckout) {
-    return { code: 'lease_coverage', message: 'Choose a checkout within your lease dates.' };
+    return { code: 'lease_coverage', message: 'Choose a checkout within your lease dates.', field: 'checkoutDate' };
   }
   if (nightsBetween(startDate, checkoutDate) > limits.maxNights) {
-    return { code: 'stay_limit', message: `Choose a stay of ${limits.maxNights} nights or fewer.` };
+    return { code: 'stay_limit', message: `Choose a stay of ${limits.maxNights} nights or fewer.`, field: 'checkoutDate' };
   }
   const conflict = limits.conflicts.find((item) => overlaps(range, item));
   if (conflict) {
