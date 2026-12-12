@@ -13,12 +13,14 @@ function nextMonth(date: string, offset: number) {
   return value.toISOString().slice(0, 10);
 }
 
-export function DateCalendar({ field, selected, earliest, latest, enabled, onSelect }: {
+export function DateCalendar({ field, selected, earliest, latest, enabled, taken, onSelect }: {
   field: 'check-in' | 'checkout';
   selected: string;
   earliest: string;
   latest: string;
   enabled: (date: string) => boolean;
+  /** Nights that conflict with existing bookings or publications: shown struck through and announced. */
+  taken?: (date: string) => boolean;
   onSelect: (date: string) => void;
 }) {
   const [month, setMonth] = useState(monthStart(selected || earliest));
@@ -53,13 +55,18 @@ export function DateCalendar({ field, selected, earliest, latest, enabled, onSel
           <View key={week} style={styles.week}>
             {weekDays.map((_, day) => {
               const date = addDays(firstCell, week * 7 + day);
-              const available = monthStart(date) === month && date >= earliest && date <= latest && enabled(date);
+              const inMonth = monthStart(date) === month;
+              const available = inMonth && date >= earliest && date <= latest && enabled(date);
+              const conflict = inMonth && !!taken?.(date);
+              const label = formatDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
               return (
                 <Pressable key={date} testID={field + '-' + date} accessibilityRole="button"
-                  accessibilityLabel={formatDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+                  accessibilityLabel={conflict ? label + ', already booked' : label}
                   accessibilityState={{ disabled: !available, selected: date === selected }} disabled={!available}
                   onPress={() => onSelect(date)} style={[styles.day, date === selected && styles.selected]}>
-                  <AppText variant="small" style={!available && styles.disabled}>{Number(date.slice(8))}</AppText>
+                  <AppText variant="small" style={[!available && styles.disabled, conflict && styles.taken]}>
+                    {Number(date.slice(8))}
+                  </AppText>
                 </Pressable>
               );
             })}
@@ -83,4 +90,5 @@ const styles = StyleSheet.create({
   },
   selected: { backgroundColor: theme.colors.accent },
   disabled: { color: theme.colors.muted, opacity: 0.55 },
+  taken: { textDecorationLine: 'line-through' },
 });

@@ -1,42 +1,31 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppHeader, AppText, Button, Card, EmptyState, Icon, ListRow, LoadingState, Screen, SectionHeading, theme } from '../../design-system';
-import { travelApi } from './api';
+import { refreshTravelData, requestKey, travelApi } from './api';
+import { isTakenNight } from './booking-dates';
 import { DateCalendar } from './DateCalendar';
 import { addDays, formatDate, hasAvailableNight, nightLabel, nightsBetween, validateRange, type MyRoom, type TravelStay } from './model';
 import { HouseCover, RoomDetails } from './TravelStayCard';
+import { useTravelQuery } from './useTravelQuery';
 
 type EligibleRoom = Extract<MyRoom, { eligible: true }>;
 
 export function PublishScreen({ onBack, onPublished }: { onBack: () => void; onPublished: (stay: TravelStay) => void }) {
-  const [room, setRoom] = useState<MyRoom | null>(null);
-  const [error, setError] = useState('');
-  const [revision, retry] = useState(0);
-  useEffect(() => {
-    let active = true;
-    travelApi.myRoom().then(
-      (value) => { if (active) setRoom(value); },
-      (failure: Error) => { if (active) setError(failure.message); },
-    );
-    return () => { active = false; };
-  }, [revision]);
+  const { state, retry } = useTravelQuery('my-room', travelApi.myRoom);
+  const room: MyRoom | null = state.status === 'ready' ? state.data : null;
 
   return (
     <Screen testID="travel-publish-screen">
       <AppHeader title="Going somewhere?" onBack={onBack} backLabel="Back to Travel"
         subtitle="Make your room available to another Cohabs member while you’re away." />
-      {error ? (
+      {state.status === 'error' ? (
         <Card>
-          <EmptyState icon="alert-circle-outline" title="Couldn’t load your room" description={error}
-            action={<Button title="Retry" onPress={() => {
-              setError('');
-              setRoom(null);
-              retry((value) => value + 1);
-            }} />} />
+          <EmptyState icon="alert-circle-outline" title="Couldn’t load your room" description={state.error.message}
+            action={<Button title="Retry" onPress={retry} />} />
         </Card>
       ) : null}
-      {!room && !error ? <LoadingState label="Checking your room" /> : null}
+      {state.status === 'loading' ? <LoadingState label="Checking your room" /> : null}
       {room && !room.eligible ? (
         <Card tone="soft">
           <EmptyState icon="home-outline" title="Room unavailable" description={room.reason}
@@ -89,12 +78,10 @@ function AvailabilityForm({ assignment, onPublished }: { assignment: EligibleRoo
     setPending(true);
     setError('');
     const payload = startDate + '/' + checkoutDate;
-    if (attempt.current?.payload !== payload) {
-      const key = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
-      attempt.current = { payload, key };
-    }
+    if (attempt.current?.payload !== payload) attempt.current = { payload, key: requestKey() };
     try {
       const stay = await travelApi.publish({ startDate, checkoutDate, hostingConfirmed: true }, attempt.current.key);
+      refreshTravelData();
       onPublished(stay);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Try publishing again.');
@@ -123,18 +110,25 @@ function AvailabilityForm({ assignment, onPublished }: { assignment: EligibleRoo
             icon="calendar-outline" expanded={picker === 'checkout'} testID="travel-checkout-field"
             onPress={startDate ? () => setPicker(picker === 'checkout' ? null : 'checkout') : undefined} />
           {nights > 0 && !problem ? <AppText variant="subtitle" testID="travel-nights">{nightLabel(nights)}</AppText> : null}
+          {problem ? (
+            <AppText accessibilityLiveRegion="polite" testID="travel-date-problem">{problem.message}</AppText>
+          ) : null}
         </Card>
         {picker === 'check-in' ? (
           <DateCalendar field="check-in" selected={startDate} earliest={limits.earliestCheckIn} latest={addDays(limits.latestCheckout, -1)}
-            enabled={(date) => !validateRange({ startDate: date, checkoutDate: addDays(date, 1) }, limits)} onSelect={chooseStart} />
+            enabled={(date) => !validateRange({ startDate: date, checkoutDate: addDays(date, 1) }, limits)}
+            taken={(date) => isTakenNight(date, limits.conflicts)} onSelect={chooseStart} />
         ) : null}
         {picker === 'checkout' && startDate ? (
           <DateCalendar key={startDate} field="checkout" selected={checkoutDate} earliest={earliestCheckout} latest={latestCheckout}
-            enabled={(date) => !validateRange({ startDate, checkoutDate: date }, limits)} onSelect={chooseCheckout} />
+            enabled={(date) => !validateRange({ startDate, checkoutDate: date }, limits)}
+            taken={(date) => isTakenNight(addDays(date, -1), limits.conflicts)} onSelect={chooseCheckout} />
+        ) : null}
+        {picker && limits.conflicts.length ? (
+          <AppText variant="small" tone="muted">Struck-through dates are already published or booked.</AppText>
         ) : null}
         {startDate && !checkoutDate ? <AppText tone="muted">Choose an available check-in with an eligible checkout.</AppText> : null}
         {!canChooseDates ? <AppText tone="muted">There are no available nights within your current lease.</AppText> : null}
-        {problem ? <AppText tone="muted">{problem.message}</AppText> : null}
       </View>
       <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: confirmed }} testID="travel-hosting-confirmation"
         onPress={() => setConfirmed((value) => !value)} style={styles.consent}>

@@ -6,7 +6,7 @@ import { createTravelServer } from '../server/travel/http.ts';
 import { TravelStore } from '../server/travel/store.ts';
 import { loadTerms } from '../server/travel/scenario2-policy.ts';
 
-export const demoOrigin = 'http://127.0.0.1:8081';
+export const demoOrigin = new URL(process.env.COHABS_TEST_BASE_URL ?? 'http://127.0.0.1:8081').origin;
 export const fixtureNow = () => new Date('2026-12-24T11:00:00Z');
 const fixtureTerms = loadTerms();
 export const acceptedDemoTerms = { accepted: true, version: fixtureTerms.version, checksum: fixtureTerms.checksum };

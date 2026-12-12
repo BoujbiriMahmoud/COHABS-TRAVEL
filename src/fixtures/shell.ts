@@ -1,11 +1,4 @@
-export const demoHouse = {
-  name: 'Juniper House',
-  city: 'Brussels',
-  sharedRooms: 3,
-  residents: ['Sam Rivera', 'Mina Park', 'Jules Laurent', 'Noor Saleh'],
-} as const;
-
-export const demoResident = {
-  name: demoHouse.residents[0],
-  initials: 'SR',
-} as const;
+// Static synthetic community content. The resident's own name, house and room always come from the Travel API
+// through ResidentProvider; never add them here.
+export const sampleHousemates = ['Mina Park', 'Jules Laurent', 'Noor Saleh'] as const;
+export const sharedRooms = 3;

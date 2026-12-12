@@ -14,7 +14,7 @@ import {
   SearchInput,
   theme,
 } from '../../design-system';
-import { demoHouse } from '../../fixtures/shell';
+import { residentHouse, useResident } from '../resident/ResidentContext';
 
 type Message = { sender: string; body: string };
 
@@ -24,9 +24,9 @@ type Conversation = {
   messages: readonly [Message, ...Message[]];
 };
 
-const conversations: readonly Conversation[] = [
+const sampleConversations: readonly Conversation[] = [
   {
-    title: demoHouse.name,
+    title: 'Your house',
     category: 'House',
     messages: [
       { sender: 'Mina Park', body: 'I’ll set the table for house supper on Friday.' },
@@ -52,6 +52,9 @@ export function MessagesScreen() {
   const [filter, setFilter] = useState<Filter>('All');
   const [query, setQuery] = useState('');
   const [conversation, setConversation] = useState<Conversation | null>(null);
+  const houseName = residentHouse(useResident().state)?.name;
+  const conversations = sampleConversations.map((item) =>
+    item.category === 'House' && houseName ? { ...item, title: houseName } : item);
 
   if (conversation) {
     return (

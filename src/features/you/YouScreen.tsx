@@ -13,9 +13,8 @@ import {
   Status,
   theme,
 } from '../../design-system';
-import { travelApi } from '../travel/api';
-import type { DemoPersona } from '../travel/model';
-import { useMyResidence } from '../travel/use-my-residence';
+import { DemoAccountChooser } from '../resident/DemoAccountChooser';
+import { residentHouse, residentName, residentPlace, useResident } from '../resident/ResidentContext';
 
 const accountItems = [
   {
@@ -28,7 +27,7 @@ const accountItems = [
     title: 'Perks',
     subtitle: 'Benefits for your house',
     icon: 'gift-outline',
-    detail: 'House perks are shared by your community team.',
+    detail: 'Your house has a rotating book swap and a shared board game shelf in the lounge.',
   },
   {
     title: 'Settings',
@@ -44,34 +43,15 @@ const accountItems = [
   },
 ] as const;
 
-const personas: { value: DemoPersona; label: string }[] = [
-  { value: 'demo-brussels', label: 'Brussels demo resident' },
-  { value: 'demo-paris', label: 'Paris demo resident' },
-  { value: 'demo-london', label: 'London demo resident' },
-];
-
 export function YouScreen() {
   const [section, setSection] = useState<{ title: string; detail: string } | null>(null);
-  const [switching, setSwitching] = useState(false);
-  const [switchError, setSwitchError] = useState('');
-  const { residence, error, reload } = useMyResidence();
-  const assignment = residence?.assignment;
-  const title = residence?.displayName ?? 'Demo profile';
-  const description = assignment?.eligible
-    ? assignment.house.name + ' · ' + assignment.house.city + ' · ' + assignment.room.label
-    : error ?? (assignment ? 'You have no eligible active room.' : 'Loading your profile…');
-
-  async function switchResident(persona: DemoPersona) {
-    if (switching) return;
-    setSwitching(true);
-    setSwitchError('');
-    try {
-      await travelApi.selectDemoPersona(persona);
-      reload();
-    } catch (reason) {
-      setSwitchError(reason instanceof Error ? reason.message : 'Could not switch demo residents.');
-    } finally { setSwitching(false); }
-  }
+  const { state } = useResident();
+  const name = residentName(state);
+  const house = residentHouse(state);
+  const profile = {
+    title: 'Profile',
+    detail: house ? `${name} lives at ${house.name} in ${house.city}.` : `${name} · ${residentPlace(state)}.`,
+  };
 
   if (section) {
     return (
@@ -86,12 +66,12 @@ export function YouScreen() {
     <Screen testID="you-screen">
       <AppHeader title="You" />
 
-      <Card tone="soft" label="View profile" onPress={() => setSection({ title: 'Profile', detail: description })}>
+      <Card tone="soft" label="View profile" onPress={() => setSection(profile)}>
         <View style={styles.profile}>
-          <Avatar label={title} size="lg" />
+          <Avatar label={name} size="lg" />
           <View style={styles.profileText} testID="you-residence">
-            <AppText variant="title">{title}</AppText>
-            <AppText variant="small" tone="muted">{description}</AppText>
+            <AppText variant="title" testID="you-resident-name">{name}</AppText>
+            <AppText variant="small" tone="muted" testID="you-resident-house">{residentPlace(state)}</AppText>
           </View>
         </View>
         <View style={styles.badge}>
@@ -100,15 +80,9 @@ export function YouScreen() {
       </Card>
 
       <View style={styles.section}>
-        <SectionHeading title="Switch demo resident" />
+        <SectionHeading title="Demo account" subtitle="Switch synthetic residents to test booking between houses." />
         <Card>
-          {personas.map(({ value, label }, index) => (
-            <View key={value}>
-              {index > 0 ? <Divider /> : null}
-              <ListRow title={label} onPress={switching ? undefined : () => { void switchResident(value); }} />
-            </View>
-          ))}
-          {switchError ? <AppText>{switchError}</AppText> : null}
+          <DemoAccountChooser />
         </Card>
       </View>
 
