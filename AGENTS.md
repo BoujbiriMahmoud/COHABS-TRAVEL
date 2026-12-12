@@ -2,6 +2,8 @@
 
 Applies to all contributors and assistants (ChatGPT, Claude and others). Read README, CONTRIBUTING, SECURITY and relevant docs before changing code. Human-approved requirements and decisions take precedence.
 
+Use [the shared environment](docs/environment.md), [Scenario 2 contract](docs/scenario-2-travel.md) and [P0 handoff](docs/handoffs/p0-stabilization.md). Start new branches from remote `dev` after the P0 integration PR lands. Codex owns the API, data, infrastructure and security. Claude owns the frontend, UI/UX and mobile testing. Coordinate changes to the contract and shared worktree, and obtain owner approval before activating another backend or changing the live ports, database or frontend watch target.
+
 - Product: Cohabs Travel is a proposed feature within the Cohabs app, demonstrated as a standalone mobile-first module.
 - Proposed stack: TypeScript, React/Vite, Node.js/Fastify, PostgreSQL, Drizzle, Zod, pnpm, Docker Compose. Confirm versions and adapt to organizer sandbox; no speculative production integrations.
 - Keep domain logic independent of member/property/authentication, payment, access and cleaning adapters. Mock by default. Cohabs is authoritative for member/room records; use authorized read-only interfaces unless explicitly approved.

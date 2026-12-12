@@ -1,0 +1,11 @@
+{
+  "expo": {
+    "name": "Cohabs Travel",
+    "slug": "cohabs-travel-foundation",
+    "version": "0.1.0",
+    "scheme": "cohabs-travel-demo",
+    "userInterfaceStyle": "light",
+    "plugins": ["expo-router"],
+    "web": { "bundler": "metro", "output": "single" }
+  }
+}

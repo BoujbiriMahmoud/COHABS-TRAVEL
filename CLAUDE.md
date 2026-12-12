@@ -8,7 +8,7 @@ Follow AGENTS.md as the shared source of development instructions.
 
 Read the relevant knowledge index, functional requirements and latest handoff before implementation.
 
-Primary responsibility: frontend, UI/UX and product experience.
+Claude owns the frontend, UI/UX and mobile testing. Codex owns the API, data, infrastructure and security. Use the [shared environment](docs/environment.md) and [Scenario 2 contract](docs/scenario-2-travel.md). Start new work from remote `dev` after the P0 integration PR lands. Coordinate backend contract changes with Codex in the [P0 handoff](docs/handoffs/p0-stabilization.md) before editing.
 
 Coordinate with Codex through GitHub tasks and handoffs.
 
@@ -18,7 +18,7 @@ Use Docker, synthetic data and zero-cost dependencies.
 
 Never modify shared branches directly or merge without approval.
 
-Use separate Git worktrees for parallel agent development.
+Use the authoritative worktree for live development. Coordinate file changes before parallel work. Keep the preserved `feat/travel-api` worktree offline unless the owner approves a separate test environment.
 
 Report actual test results, assumptions and blockers.
 

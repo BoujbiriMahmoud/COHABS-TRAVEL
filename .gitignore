@@ -142,6 +142,10 @@ dist
 
 # Vite files
 vite.config.js.timestamp-*
+
+# Expo generated files
+.expo/
+expo-env.d.ts
 vite.config.ts.timestamp-*
 .vite/
 

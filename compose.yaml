@@ -1,0 +1,33 @@
+name: cohabs-travel-sprint0
+
+services:
+  web:
+    build: .
+    init: true
+    command: ['node', 'node_modules/expo/bin/cli', 'start', '--web', '--port', '8081', '--offline', '--max-workers', '1']
+    environment:
+      CI: ''
+    ports:
+      - '127.0.0.1:8081:8081'
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:8081/status').then((r) => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+    develop:
+      watch:
+        - action: sync
+          path: ./app
+          target: /workspace/app
+          initial_sync: true
+        - action: sync
+          path: ./src
+          target: /workspace/src
+          initial_sync: true
+        - action: rebuild
+          path: ./package-lock.json
