@@ -1,6 +1,6 @@
 # Scenario 2 Travel API
 
-Scenario 2 targets the existing Travel service on 8083 and uses the existing SQLite volume. The feature branch starts at verified Sprint 2 commit `e9bd330`. The current shared app stays on Sprint 2 until Claude’s screens send the new terms and confirmation requests together. Scenario 2 mutations were verified against isolated databases.
+Scenario 2 uses the existing Travel service on 8083 and its SQLite volume. The jury build integrates the frontend and backend on `feat/travel-jury-demo`. The migrated live database retains the original availability records. Scenario 2 mutations were verified against isolated databases. See the [two-phone runbook](jury-demo.md) for the shared app and photo catalogue.
 
 ## Publication and confirmation
 
