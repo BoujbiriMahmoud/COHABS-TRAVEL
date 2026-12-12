@@ -8,7 +8,7 @@ Follow AGENTS.md as the shared source of development instructions.
 
 Read the relevant knowledge index, functional requirements and latest handoff before implementation.
 
-Claude owns the frontend, UI/UX and mobile testing. Codex owns the API, data, infrastructure and security. Use the [shared environment](docs/environment.md) and [Travel API contract](docs/sprint-1-travel.md#api-contract) on `feat/travel-marketplace` from approved baseline `29e78bf`. Bring backend and API contract changes to Codex through the shared handoff before editing.
+Claude owns the frontend, UI/UX and mobile testing. Codex owns the API, data, infrastructure and security. Use the [shared environment](docs/environment.md) and [Sprint 2 Travel contract](docs/sprint-2-travel.md) on `feat/travel-sprint2` from approved baseline `fe59a08`. Bring backend and API contract changes to Codex through the shared handoff before editing.
 
 Coordinate with Codex through GitHub tasks and handoffs.
 

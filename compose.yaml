@@ -4,6 +4,7 @@ services:
   web:
     build: .
     init: true
+    command: ['node', 'node_modules/expo/bin/cli', 'start', '--web', '--port', '8081', '--offline', '--max-workers', '1']
     environment:
       CI: ''
     ports:

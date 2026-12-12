@@ -51,7 +51,7 @@ test('auth gates, demo enrolment, server-owned room data and discovery projectio
   });
   assert.equal((await enrollment('{"memberId":"demo-paris"}')).status, 400);
   const a = await (await enrollment('{}')).json();
-  const b = await (await enrollment('{}')).json();
+  const b = await (await enrollment('{"persona":"demo-paris"}')).json();
   const first = await (await fetch(api + '/my-room', { headers: headers(a.token) })).json();
   const second = await (await fetch(api + '/my-room', { headers: headers(b.token) })).json();
   assert.equal(first.eligible, true);
@@ -126,9 +126,11 @@ test('publish validation, concurrent retry, adjacent intervals and disk persiste
     assert.equal((await response.json()).field, 'Idempotency-Key');
   }
   assert.equal((await submit(dates('2026-12-24', '2026-12-26'), 'different-key')).status, 409);
+  assert.equal((await submit(dates('2026-12-24', '2026-12-25'), 'duplicate-dates')).status, 409);
   const adjacent = await submit(dates('2026-12-25', '2026-12-29'), 'adjacent-key');
   assert.equal(adjacent.status, 201);
   assert.equal((await adjacent.json()).nights, 4);
+  assert.equal((await submit(dates('2026-12-26', '2026-12-28'), 'contained-dates')).status, 409);
   const fourteen = await submit(dates('2027-01-12', '2027-01-26'), 'fourteen-nights');
   assert.equal(fourteen.status, 201);
   assert.equal((await fourteen.json()).nights, 14);

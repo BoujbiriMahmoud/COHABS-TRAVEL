@@ -1,5 +1,7 @@
 # Sprint 1 · Travel marketplace and availability
 
+The [Sprint 2 contract](sprint-2-travel.md) covers the active demo enrollment and adds booking and management to this marketplace.
+
 Community → Travel opens Available stays. The header plus follows the top-right creation control in the reference Clubs and Events screens. The separate My availability view displays the authenticated demo resident’s own records. The publishing screen automatically loads the assigned house and room, presents two selectable dates, and requests explicit hosting confirmation.
 
 ## API contract

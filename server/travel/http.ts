@@ -1,7 +1,7 @@
 import { createReadStream } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 
-import type { PublishAvailability } from '../../src/features/travel/model.ts';
+import type { DateRange, PublishAvailability } from '../../src/features/travel/model.ts';
 import { TravelError, type TravelStore } from './store.ts';
 
 const api = '/api/travel';
@@ -39,6 +39,29 @@ function publishInput(body: Record<string, unknown>): PublishAvailability {
   if (typeof checkoutDate !== 'string') throw new TravelError(400, 'invalid_fields', message, 'checkoutDate');
   if (typeof hostingConfirmed !== 'boolean') throw new TravelError(400, 'invalid_fields', message, 'hostingConfirmed');
   return { startDate, checkoutDate, hostingConfirmed };
+}
+
+function dateInput(body: Record<string, unknown>): DateRange {
+  const { startDate, checkoutDate, ...extra } = body;
+  const message = 'Send only check-in and checkout dates.';
+  if (Object.keys(extra).length) throw new TravelError(400, 'invalid_fields', message);
+  if (typeof startDate !== 'string') throw new TravelError(400, 'invalid_fields', message, 'startDate');
+  if (typeof checkoutDate !== 'string') throw new TravelError(400, 'invalid_fields', message, 'checkoutDate');
+  return { startDate, checkoutDate };
+}
+
+function requestKey(request: IncomingMessage) {
+  const key = request.headers['idempotency-key'];
+  if (typeof key !== 'string' || !/^[a-z0-9_-]{8,120}$/i.test(key)) {
+    throw new TravelError(400, 'idempotency_key', 'Retry using a valid request key.', 'Idempotency-Key');
+  }
+  return key;
+}
+
+async function requireEmptyBody(request: IncomingMessage) {
+  if (Object.keys(await readJson(request)).length) {
+    throw new TravelError(400, 'invalid_fields', 'Send an empty JSON object.');
+  }
 }
 
 export function createTravelServer(store: TravelStore, origins: Set<string>) {
@@ -79,7 +102,9 @@ export function createTravelServer(store: TravelStore, origins: Set<string>) {
       }
       if (request.method === 'POST' && pathname === api + '/demo/session') {
         const body = await readJson(request);
-        if (Object.keys(body).length) throw new TravelError(400, 'invalid_fields', 'The server assigns the demo resident.');
+        if (Object.keys(body).some((key) => key !== 'persona')) {
+          throw new TravelError(400, 'invalid_fields', 'Select only an enabled demo persona.');
+        }
         const address = request.socket.remoteAddress ?? 'local';
         const now = Date.now();
         for (const [key, value] of sessionsPerAddress) {
@@ -89,7 +114,7 @@ export function createTravelServer(store: TravelStore, origins: Set<string>) {
         if (usage.count >= 40) throw new TravelError(429, 'rate_limit', 'Wait a moment before starting another demo session.');
         usage.count++;
         sessionsPerAddress.set(address, usage);
-        json(response, 201, store.openDemoSession());
+        json(response, 201, store.openDemoSession(body.persona));
         return;
       }
 
@@ -97,17 +122,36 @@ export function createTravelServer(store: TravelStore, origins: Set<string>) {
       const memberKey = token && store.resolveSession(token);
       if (!memberKey) throw new TravelError(401, 'unauthenticated', 'Start a valid Travel session to continue.');
 
-      if (request.method === 'GET' && pathname === api + '/my-room') {
+      const listing = pathname.match(/^\/api\/travel\/availability\/([a-z0-9-]{1,80})(?:\/(withdraw|bookings))?$/i);
+      const booking = pathname.match(/^\/api\/travel\/bookings\/([a-z0-9-]{1,80})(?:\/(cancel))?$/i);
+      if (request.method === 'GET' && pathname === api + '/me') {
+        json(response, 200, store.myResidence(memberKey));
+      } else if (request.method === 'GET' && pathname === api + '/my-room') {
         json(response, 200, store.myRoom(memberKey));
       } else if (request.method === 'GET' && pathname === api + '/availability') {
         json(response, 200, store.marketplace(memberKey));
       } else if (request.method === 'POST' && pathname === api + '/availability') {
-        const key = request.headers['idempotency-key'];
-        if (typeof key !== 'string' || !/^[a-z0-9_-]{8,120}$/i.test(key)) {
-          throw new TravelError(400, 'idempotency_key', 'Retry using a valid publication request.', 'Idempotency-Key');
-        }
+        const key = requestKey(request);
         const result = store.publish(memberKey, publishInput(await readJson(request)), key);
         json(response, result.created ? 201 : 200, result.stay);
+      } else if (request.method === 'GET' && pathname === api + '/my-availability') {
+        json(response, 200, store.myAvailability(memberKey));
+      } else if (request.method === 'GET' && listing && !listing[2]) {
+        json(response, 200, store.availability(memberKey, listing[1]));
+      } else if (request.method === 'POST' && listing?.[2] === 'bookings') {
+        const key = requestKey(request);
+        const result = store.book(memberKey, listing[1], dateInput(await readJson(request)), key);
+        json(response, result.created ? 201 : 200, result.booking);
+      } else if (request.method === 'POST' && listing?.[2] === 'withdraw') {
+        await requireEmptyBody(request);
+        json(response, 200, store.withdraw(memberKey, listing[1]));
+      } else if (request.method === 'GET' && pathname === api + '/bookings') {
+        json(response, 200, store.myBookings(memberKey));
+      } else if (request.method === 'GET' && booking && !booking[2]) {
+        json(response, 200, store.myBooking(memberKey, booking[1]));
+      } else if (request.method === 'POST' && booking?.[2] === 'cancel') {
+        await requireEmptyBody(request);
+        json(response, 200, store.cancelBooking(memberKey, booking[1]));
       } else {
         throw new TravelError(404, 'not_found', 'This Travel action is unavailable.');
       }

@@ -47,6 +47,38 @@ export type Marketplace = { offers: TravelStay[]; mine: TravelStay[] };
 export type PublishAvailability = DateRange & { hostingConfirmed: boolean };
 export type Problem = { code: string; message: string; field?: keyof PublishAvailability | 'Idempotency-Key' };
 
+export type DemoPersona = 'demo-brussels' | 'demo-paris' | 'demo-london';
+export type DemoSession = { token: string; mode: 'synthetic-demo'; persona: DemoPersona };
+export type MyResidence = { displayName: string; assignment: MyRoom };
+export type BookingStatus = 'confirmed' | 'cancelled' | 'completed';
+export type AvailabilityStatus = 'available' | 'booked' | 'cancelled' | 'completed' | 'expired';
+export type Booking = DateRange & {
+  id: string;
+  availabilityId: string;
+  house: TravelHouse;
+  nights: number;
+  status: BookingStatus;
+  role: 'host' | 'traveler';
+  otherParticipant: { displayName: string };
+  checkInAt: string;
+  cancellationDeadline: string;
+  canCancel: boolean;
+  cancellationBlockedReason: 'deadline_passed' | 'cancelled' | 'completed' | null;
+};
+export type AvailabilityDetail = {
+  stay: TravelStay;
+  status: AvailabilityStatus;
+  publicationStatus: 'published' | 'withdrawn';
+  roomLabel: string | null;
+  bookingStatus: 'unbooked' | 'partially_booked' | 'fully_booked';
+  bookedDates: DateRange[];
+  remainingDates: DateRange[];
+  limits: { minNights: number; maxNights: number };
+  bookings: Booking[];
+  actions: ('book' | 'withdraw' | 'cancel_booking')[];
+  withdrawalBlockedReason: 'confirmed_booking' | 'withdrawn' | 'closed' | null;
+};
+
 const DAY_MS = 86_400_000;
 const isoPattern = /^\d{4}-\d{2}-\d{2}$/;
 

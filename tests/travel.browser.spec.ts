@@ -110,3 +110,33 @@ test('discovers and publishes a dated stay with refresh, retry and responsive la
     await service.stop();
   }
 });
+test('shares the selected resident across House, You and Travel, and keeps it through reload', async ({ context, page }) => {
+  const service = await testService();
+  let enrollments = 0;
+  try {
+    await context.route('**/api/travel/**', async (route) => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      if (path.endsWith('/demo/session') && request.method() === 'POST') enrollments++;
+      await route.fulfill({ response: await route.fetch({ url: service.origin + path, maxRetries: 0 }) });
+    });
+    await page.goto('/you');
+    await expect(page.getByTestId('you-residence')).toContainText('Demo House 1');
+    await page.getByText('Paris demo resident', { exact: true }).click();
+    await expect(page.getByTestId('you-residence')).toContainText('Demo House 2');
+    await page.reload();
+    await expect(page.getByTestId('you-residence')).toContainText('Demo House 2');
+    await page.getByTestId('tab-house').click();
+    await expect(page.getByTestId('house-residence')).toContainText('Demo House 2');
+    await expect(page.getByTestId('house-residence')).toContainText('Room 2');
+    const restarted = await context.newPage();
+    await restarted.goto('/community/publish-availability');
+    await expect(restarted.getByTestId('travel-assigned-room')).toContainText('Demo House 2');
+    await expect(restarted.getByTestId('travel-assigned-room')).toContainText('Room 2');
+    expect(enrollments).toBe(2);
+    service.store.db.exec('UPDATE travel_sessions SET expires_at=0');
+    await restarted.goto('/you');
+    await expect(restarted.getByTestId('you-residence')).toContainText('Your demo session expired');
+    expect(enrollments).toBe(2);
+  } finally { await service.stop(); }
+});

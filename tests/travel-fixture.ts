@@ -25,8 +25,8 @@ export function testSnapshot(): OrganizerSnapshot {
   };
 }
 
-export async function testService(database = ':memory:') {
-  const store = new TravelStore(database, createCatalogue(testSnapshot()), fixtureNow);
+export async function testService(database = ':memory:', now = fixtureNow) {
+  const store = new TravelStore(database, createCatalogue(testSnapshot()), now);
   const server = createTravelServer(store, new Set([demoOrigin]));
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');

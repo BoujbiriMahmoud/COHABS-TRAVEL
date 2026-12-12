@@ -12,6 +12,7 @@ services:
       COHABS_TRAVEL_BIND: 0.0.0.0
       COHABS_TRAVEL_ORGANIZER: /organizer
       COHABS_TRAVEL_DB: /home/node/travel.sqlite
+      COHABS_TRAVEL_CHECK_IN: '${COHABS_TRAVEL_CHECK_IN:-15:00}'
     ports:
       - '127.0.0.1:8083:8083'
     volumes:

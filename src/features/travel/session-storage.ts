@@ -1,18 +1,31 @@
 const key = 'cohabs-travel-demo-session';
 
-export function readSession() {
+function read(storage: 'sessionStorage' | 'localStorage') {
   try {
-    return globalThis.sessionStorage.getItem(key);
+    return globalThis[storage].getItem(key);
   } catch {
     return null;
   }
 }
 
-export function writeSession(token: string | null) {
+function write(storage: 'sessionStorage' | 'localStorage', token: string | null) {
   try {
-    if (token) globalThis.sessionStorage.setItem(key, token);
-    else globalThis.sessionStorage.removeItem(key);
+    if (token) globalThis[storage].setItem(key, token);
+    else globalThis[storage].removeItem(key);
   } catch {
-    // Keep using the in-memory session if browser storage is unavailable.
+    // Either browser store may be unavailable.
   }
+}
+
+export function readSession() {
+  const tabToken = read('sessionStorage');
+  const stored = read('localStorage');
+  if (tabToken && !stored) write('localStorage', tabToken);
+  if (!tabToken && stored) write('sessionStorage', stored);
+  return tabToken ?? stored;
+}
+
+export function writeSession(token: string | null) {
+  write('sessionStorage', token);
+  write('localStorage', token);
 }

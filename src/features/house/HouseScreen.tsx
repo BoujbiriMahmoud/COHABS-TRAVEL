@@ -4,7 +4,6 @@ import { StyleSheet, View } from 'react-native';
 import {
   AppHeader,
   AppText,
-  Avatar,
   Card,
   Divider,
   Icon,
@@ -13,7 +12,7 @@ import {
   SectionHeading,
   theme,
 } from '../../design-system';
-import { demoHouse } from '../../fixtures/shell';
+import { useMyResidence } from '../travel/use-my-residence';
 
 const resources = [
   {
@@ -40,6 +39,8 @@ type Resource = (typeof resources)[number];
 
 export function HouseScreen() {
   const [resource, setResource] = useState<Resource | null>(null);
+  const { residence, error } = useMyResidence();
+  const assignment = residence?.assignment;
 
   if (resource) {
     return (
@@ -59,35 +60,16 @@ export function HouseScreen() {
           <View style={styles.houseMark}>
             <Icon name="home-outline" size={32} color={theme.colors.ink} />
           </View>
-          <View style={styles.identityText}>
-            <AppText variant="title">{demoHouse.name}</AppText>
-            <AppText tone="muted">{demoHouse.city}</AppText>
-          </View>
-        </View>
-        <Divider />
-        <View style={styles.stats}>
-          <View style={styles.stat}>
-            <AppText variant="title">{demoHouse.residents.length}</AppText>
-            <AppText variant="small" tone="muted">Housemates</AppText>
-          </View>
-          <View style={styles.stat}>
-            <AppText variant="title">{demoHouse.sharedRooms}</AppText>
-            <AppText variant="small" tone="muted">Shared rooms</AppText>
+          <View style={styles.identityText} testID="house-residence">
+            {assignment?.eligible ? (
+              <>
+                <AppText variant="title">{assignment.house.name}</AppText>
+                <AppText tone="muted">{assignment.house.city} · {assignment.room.label}</AppText>
+              </>
+            ) : <AppText tone="muted">{error ?? (assignment ? 'You have no eligible active room.' : 'Loading your house…')}</AppText>}
           </View>
         </View>
       </Card>
-
-      <View style={styles.section}>
-        <SectionHeading title="Your housemates" />
-        <View style={styles.housemates}>
-          {demoHouse.residents.map((resident) => (
-            <View key={resident} style={styles.housemate}>
-              <Avatar label={resident} />
-              <AppText variant="small" style={styles.name}>{resident.split(' ')[0]}</AppText>
-            </View>
-          ))}
-        </View>
-      </View>
 
       <View style={styles.section}>
         <SectionHeading title="House resources" />
@@ -126,9 +108,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: theme.colors.accent,
   },
-  stats: { flexDirection: 'row', gap: theme.spacing.lg, paddingTop: theme.spacing.md },
-  stat: { flex: 1, gap: theme.spacing.xs },
-  housemates: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
-  housemate: { alignItems: 'center', flexGrow: 1, minWidth: 56, gap: theme.spacing.xs },
-  name: { textAlign: 'center' },
 });
