@@ -2,9 +2,12 @@ import { createReadStream } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 
 import type { DateRange, PublishAvailability } from '../../src/features/travel/model.ts';
+import type { StayAction, TermsAcceptance } from '../../src/features/travel/scenario2-model.ts';
 import { TravelError, type TravelStore } from './store.ts';
 
 const api = '/api/travel';
+const stayActions = new Set<string>(['host_photo', 'check_in', 'report_arrival_damage',
+  'checkout_photo', 'check_out', 'simulate_inspection', 'record_no_show']);
 
 function json(response: ServerResponse, status: number, body: unknown) {
   response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -31,23 +34,35 @@ async function readJson(request: IncomingMessage): Promise<Record<string, unknow
   throw new TravelError(400, 'invalid_json', 'Send a valid JSON object.');
 }
 
-function publishInput(body: Record<string, unknown>): PublishAvailability {
-  const { startDate, checkoutDate, hostingConfirmed, ...extra } = body;
-  const message = 'Send only check-in, checkout and hosting confirmation.';
+function termsInput(value: unknown): TermsAcceptance {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new TravelError(422, 'terms_required', 'Explicitly accept the demo terms to continue.');
+  }
+  const { accepted, version, checksum, ...extra } = value as Record<string, unknown>;
+  if (Object.keys(extra).length || typeof accepted !== 'boolean' || typeof version !== 'string' || typeof checksum !== 'string') {
+    throw new TravelError(400, 'invalid_fields', 'Send the terms version, checksum and explicit acceptance.');
+  }
+  return { accepted, version, checksum };
+}
+
+function publishInput(body: Record<string, unknown>): PublishAvailability & { terms?: TermsAcceptance } {
+  const { startDate, checkoutDate, hostingConfirmed, terms, ...extra } = body;
+  const message = 'Send check-in, checkout, hosting confirmation and the terms acceptance.';
   if (Object.keys(extra).length) throw new TravelError(400, 'invalid_fields', message);
   if (typeof startDate !== 'string') throw new TravelError(400, 'invalid_fields', message, 'startDate');
   if (typeof checkoutDate !== 'string') throw new TravelError(400, 'invalid_fields', message, 'checkoutDate');
   if (typeof hostingConfirmed !== 'boolean') throw new TravelError(400, 'invalid_fields', message, 'hostingConfirmed');
-  return { startDate, checkoutDate, hostingConfirmed };
+  return { startDate, checkoutDate, hostingConfirmed, terms: terms === undefined ? undefined : termsInput(terms) };
 }
 
-function dateInput(body: Record<string, unknown>): DateRange {
-  const { startDate, checkoutDate, ...extra } = body;
-  const message = 'Send only check-in and checkout dates.';
+function dateInput(body: Record<string, unknown>): DateRange & { insurance: boolean } {
+  const { startDate, checkoutDate, insurance = false, ...extra } = body;
+  const message = 'Send check-in, checkout and optional simulated insurance.';
   if (Object.keys(extra).length) throw new TravelError(400, 'invalid_fields', message);
   if (typeof startDate !== 'string') throw new TravelError(400, 'invalid_fields', message, 'startDate');
   if (typeof checkoutDate !== 'string') throw new TravelError(400, 'invalid_fields', message, 'checkoutDate');
-  return { startDate, checkoutDate };
+  if (typeof insurance !== 'boolean') throw new TravelError(400, 'invalid_fields', message);
+  return { startDate, checkoutDate, insurance };
 }
 
 function requestKey(request: IncomingMessage) {
@@ -122,9 +137,12 @@ export function createTravelServer(store: TravelStore, origins: Set<string>) {
       const memberKey = token && store.resolveSession(token);
       if (!memberKey) throw new TravelError(401, 'unauthenticated', 'Start a valid Travel session to continue.');
 
-      const listing = pathname.match(/^\/api\/travel\/availability\/([a-z0-9-]{1,80})(?:\/(withdraw|bookings))?$/i);
-      const booking = pathname.match(/^\/api\/travel\/bookings\/([a-z0-9-]{1,80})(?:\/(cancel))?$/i);
-      if (request.method === 'GET' && pathname === api + '/me') {
+      const listing = pathname.match(/^\/api\/travel\/availability\/([a-z0-9-]{1,80})(?:\/(withdraw|bookings|hosting-terms))?$/i);
+      const review = pathname.match(/^\/api\/travel\/booking-reviews\/([a-z0-9-]{1,80})(?:\/(confirm))?$/i);
+      const booking = pathname.match(/^\/api\/travel\/bookings\/([a-z0-9-]{1,80})(?:\/(cancel|settlement|operations|condition-sample))?$/i);
+      if (request.method === 'GET' && pathname === api + '/terms') {
+        json(response, 200, store.termsDocument());
+      } else if (request.method === 'GET' && pathname === api + '/me') {
         json(response, 200, store.myResidence(memberKey));
       } else if (request.method === 'GET' && pathname === api + '/my-room') {
         json(response, 200, store.myRoom(memberKey));
@@ -132,7 +150,8 @@ export function createTravelServer(store: TravelStore, origins: Set<string>) {
         json(response, 200, store.marketplace(memberKey));
       } else if (request.method === 'POST' && pathname === api + '/availability') {
         const key = requestKey(request);
-        const result = store.publish(memberKey, publishInput(await readJson(request)), key);
+        const input = publishInput(await readJson(request));
+        const result = store.publish(memberKey, input, key, input.terms);
         json(response, result.created ? 201 : 200, result.stay);
       } else if (request.method === 'GET' && pathname === api + '/my-availability') {
         json(response, 200, store.myAvailability(memberKey));
@@ -140,8 +159,20 @@ export function createTravelServer(store: TravelStore, origins: Set<string>) {
         json(response, 200, store.availability(memberKey, listing[1]));
       } else if (request.method === 'POST' && listing?.[2] === 'bookings') {
         const key = requestKey(request);
-        const result = store.book(memberKey, listing[1], dateInput(await readJson(request)), key);
-        json(response, result.created ? 201 : 200, result.booking);
+        const input = dateInput(await readJson(request));
+        const result = store.startBookingReview(memberKey, listing[1], input, input.insurance, key);
+        json(response, result.created ? 201 : 200, result.review);
+      } else if (request.method === 'POST' && listing?.[2] === 'hosting-terms') {
+        json(response, 200, store.acceptHostingTerms(memberKey, listing[1], termsInput(await readJson(request))));
+      } else if (request.method === 'GET' && review && !review[2]) {
+        json(response, 200, store.reviewBooking(memberKey, review[1]));
+      } else if (request.method === 'POST' && review?.[2] === 'confirm') {
+        const { terms, simulatedFunding, ...extra } = await readJson(request);
+        if (Object.keys(extra).length) throw new TravelError(400, 'invalid_fields', 'Send only terms acceptance and simulated funding.');
+        if (simulatedFunding !== 'succeed' && simulatedFunding !== 'decline') {
+          throw new TravelError(422, 'funding_required', 'Choose a simulated funding outcome.');
+        }
+        json(response, 200, store.confirmBooking(memberKey, review[1], { terms: termsInput(terms), simulatedFunding }));
       } else if (request.method === 'POST' && listing?.[2] === 'withdraw') {
         await requireEmptyBody(request);
         json(response, 200, store.withdraw(memberKey, listing[1]));
@@ -149,6 +180,29 @@ export function createTravelServer(store: TravelStore, origins: Set<string>) {
         json(response, 200, store.myBookings(memberKey));
       } else if (request.method === 'GET' && booking && !booking[2]) {
         json(response, 200, store.myBooking(memberKey, booking[1]));
+      } else if (request.method === 'GET' && booking?.[2] === 'settlement') {
+        json(response, 200, store.bookingSettlement(memberKey, booking[1]));
+      } else if (request.method === 'GET' && pathname === api + '/credits') {
+        json(response, 200, store.credits(memberKey));
+      } else if (request.method === 'GET' && booking?.[2] === 'operations') {
+        json(response, 200, store.stayOperations(memberKey, booking[1]));
+      } else if (request.method === 'POST' && booking?.[2] === 'operations') {
+        const { action, capturedAt, ...extra } = await readJson(request);
+        if (Object.keys(extra).length || typeof action !== 'string' || !stayActions.has(action) ||
+            (capturedAt !== undefined && typeof capturedAt !== 'string')) {
+          throw new TravelError(400, 'invalid_fields', 'Send a supported stay action and optional UTC capture timestamp.');
+        }
+        json(response, 200, store.advanceStay(memberKey, booking[1], { action: action as StayAction, capturedAt }));
+      } else if (request.method === 'GET' && booking?.[2] === 'condition-sample') {
+        if (!store.stayOperations(memberKey, booking[1]).evidence.length) {
+          throw new TravelError(404, 'no_media', 'This booking has no condition evidence.');
+        }
+        const sample = createReadStream('server/travel/demo/condition-sample.jpg');
+        sample.once('open', () => {
+          response.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-store' });
+          sample.pipe(response);
+        });
+        sample.once('error', () => json(response, 404, { code: 'no_media', message: 'The condition sample is unavailable.' }));
       } else if (request.method === 'POST' && booking?.[2] === 'cancel') {
         await requireEmptyBody(request);
         json(response, 200, store.cancelBooking(memberKey, booking[1]));

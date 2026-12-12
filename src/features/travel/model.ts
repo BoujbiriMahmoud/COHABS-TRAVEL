@@ -75,8 +75,8 @@ export type AvailabilityDetail = {
   remainingDates: DateRange[];
   limits: { minNights: number; maxNights: number };
   bookings: Booking[];
-  actions: ('book' | 'withdraw' | 'cancel_booking')[];
-  withdrawalBlockedReason: 'confirmed_booking' | 'withdrawn' | 'closed' | null;
+  actions: ('book' | 'withdraw' | 'cancel_booking' | 'accept_hosting_terms')[];
+  withdrawalBlockedReason: 'confirmed_booking' | 'pending_review' | 'withdrawn' | 'closed' | null;
 };
 
 const DAY_MS = 86_400_000;

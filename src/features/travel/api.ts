@@ -5,6 +5,10 @@ import type {
   AvailabilityDetail, Booking, DateRange, DemoPersona, DemoSession, Marketplace, MyResidence, MyRoom, Problem,
   PublishAvailability, TravelStay,
 } from './model';
+import type {
+  BookingReview, ConfirmReview, DemoSettlement, PromotionalCredits, ReviewConfirmation, StayActionInput, StayOperations,
+  TermsAcceptance, TermsDocument,
+} from './scenario2-model';
 import { readSession, writeSession } from './session-storage';
 
 let session: Promise<string> | undefined;
@@ -106,13 +110,25 @@ export const travelApi = {
   myResidence: () => authenticated<MyResidence>('/me'),
   marketplace: () => authenticated<Marketplace>('/availability'),
   myRoom: () => authenticated<MyRoom>('/my-room'),
-  publish: (input: PublishAvailability, key: string) => authenticated<TravelStay>('/availability', post(input, key)),
+  terms: () => authenticated<TermsDocument>('/terms'),
+  publish: (input: PublishAvailability & { terms?: TermsAcceptance }, key: string) =>
+    authenticated<TravelStay>('/availability', post(input, key)),
   myAvailability: () => authenticated<AvailabilityDetail[]>('/my-availability'),
   availability: (id: string) => authenticated<AvailabilityDetail>('/availability/' + encodeURIComponent(id)),
-  book: (id: string, input: DateRange, key: string) =>
-    authenticated<Booking>('/availability/' + encodeURIComponent(id) + '/bookings', post(input, key)),
+  acceptHostingTerms: (id: string, terms: TermsAcceptance) =>
+    authenticated<AvailabilityDetail>('/availability/' + encodeURIComponent(id) + '/hosting-terms', post(terms)),
+  book: (id: string, input: DateRange & { insurance?: boolean }, key: string) =>
+    authenticated<BookingReview>('/availability/' + encodeURIComponent(id) + '/bookings', post(input, key)),
+  review: (id: string) => authenticated<BookingReview>('/booking-reviews/' + encodeURIComponent(id)),
+  confirmReview: (id: string, input: ConfirmReview) =>
+    authenticated<ReviewConfirmation>('/booking-reviews/' + encodeURIComponent(id) + '/confirm', post(input)),
   withdraw: (id: string) => authenticated<AvailabilityDetail>('/availability/' + encodeURIComponent(id) + '/withdraw', post({})),
   bookings: () => authenticated<Booking[]>('/bookings'),
   booking: (id: string) => authenticated<Booking>('/bookings/' + encodeURIComponent(id)),
   cancelBooking: (id: string) => authenticated<Booking>('/bookings/' + encodeURIComponent(id) + '/cancel', post({})),
+  settlement: (id: string) => authenticated<DemoSettlement | null>('/bookings/' + encodeURIComponent(id) + '/settlement'),
+  operations: (id: string) => authenticated<StayOperations>('/bookings/' + encodeURIComponent(id) + '/operations'),
+  advanceStay: (id: string, input: StayActionInput) =>
+    authenticated<StayOperations>('/bookings/' + encodeURIComponent(id) + '/operations', post(input)),
+  credits: () => authenticated<PromotionalCredits>('/credits'),
 };

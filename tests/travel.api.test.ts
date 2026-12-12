@@ -9,7 +9,7 @@ import { test } from 'node:test';
 
 import { createCatalogue } from '../server/travel/catalogue.ts';
 import { addDays, hasAvailableNight, isDateOnly, localDate, nightsBetween, validateRange } from '../src/features/travel/model.ts';
-import { testService, testSnapshot } from './travel-fixture.ts';
+import { acceptedDemoTerms, testService, testSnapshot } from './travel-fixture.ts';
 import { TravelStore } from '../server/travel/store.ts';
 
 function headers(token: string, key = 'example-key') {
@@ -87,7 +87,7 @@ test('publish validation, concurrent retry, adjacent intervals and disk persiste
   const ineligible = running.store.issueSession('demo-ineligible').token;
   const endpoint = () => running.origin + '/api/travel/availability';
   const submit = (body: object, key: string, token = a) => fetch(endpoint(), {
-    method: 'POST', headers: headers(token, key), body: JSON.stringify(body),
+    method: 'POST', headers: headers(token, key), body: JSON.stringify({ ...body, terms: acceptedDemoTerms }),
   });
   const denied = await (await fetch(running.origin + '/api/travel/my-room', { headers: headers(ineligible) })).json();
   assert.equal(denied.eligible, false);
@@ -177,7 +177,7 @@ test('lease and house-local eligibility are revalidated for existing sessions', 
   assert(assignment.eligible);
   assert.equal(assignment.limits.today, '2026-12-25');
   assert.equal(assignment.limits.latestCheckout, '2026-12-26');
-  assert.equal(store.publish('demo-brussels', dates('2026-12-25', '2026-12-26'), 'last-night').stay.nights, 1);
+  assert.equal(store.publish('demo-brussels', dates('2026-12-25', '2026-12-26'), 'last-night', acceptedDemoTerms).stay.nights, 1);
   now = new Date('2026-12-25T23:15:00Z');
   assert.equal(store.resolveSession(brussels), null);
   assert.equal(store.myRoom('demo-brussels').eligible, false);
@@ -199,7 +199,7 @@ test('two API processes sharing a test database serialize overlapping publicatio
     const submit = (index: number, key: string, startDate: string, checkoutDate: string) => {
       const { origin, token } = workers[index % workers.length];
       return fetch(origin + '/api/travel/availability', {
-        method: 'POST', headers: headers(token, key), body: JSON.stringify(dates(startDate, checkoutDate)),
+        method: 'POST', headers: headers(token, key), body: JSON.stringify({ ...dates(startDate, checkoutDate), terms: acceptedDemoTerms }),
       });
     };
     const raced = await Promise.all(Array.from({ length: 20 }, (_, i) =>

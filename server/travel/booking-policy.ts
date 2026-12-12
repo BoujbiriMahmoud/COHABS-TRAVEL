@@ -1,7 +1,7 @@
 import type { DateRange } from '../../src/features/travel/model.ts';
 
-export const DEFAULT_CHECK_IN = '15:00';
-const CANCELLATION_WINDOW_MS = 48 * 60 * 60 * 1000;
+export const DEFAULT_CHECK_IN = '18:00';
+export const cancellationWindowHours = 48;
 
 export function checkInInstant(date: string, time: string, timezone: string) {
   const wallTime = date + 'T' + time;
@@ -23,7 +23,7 @@ export function checkInInstant(date: string, time: string, timezone: string) {
 export function cancellationTimes(checkIn: number) {
   return {
     checkInAt: new Date(checkIn).toISOString(),
-    cancellationDeadline: new Date(checkIn - CANCELLATION_WINDOW_MS).toISOString(),
+    cancellationDeadline: new Date(checkIn - cancellationWindowHours * 3_600_000).toISOString(),
   };
 }
 

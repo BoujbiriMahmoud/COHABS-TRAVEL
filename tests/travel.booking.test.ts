@@ -7,11 +7,13 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { cancellationTimes, checkInInstant } from '../server/travel/booking-policy.ts';
-import { testService } from './travel-fixture.ts';
+import { acceptedDemoTerms, testService } from './travel-fixture.ts';
 
 const dates = (startDate: string, checkoutDate: string) => ({ startDate, checkoutDate });
 const oneNight = dates('2027-01-10', '2027-01-11');
 const twoWeeks = dates('2027-01-10', '2027-01-24');
+const confirmation = { terms: acceptedDemoTerms, simulatedFunding: 'succeed' };
+const publication = (range: ReturnType<typeof dates>) => ({ ...range, hostingConfirmed: true, terms: acceptedDemoTerms });
 
 function request(origin: string, path: string, token?: string, body?: object, key?: string) {
   const headers: Record<string, string> = {};
@@ -58,7 +60,7 @@ test('booking validates both leases, authorization, subranges, caps and replay',
       .map((member) => service.store.issueSession(member).token);
   const send = (path: string, token?: string, body?: object, key?: string) => request(service.origin, path, token, body, key);
   const publish = (token: string, key: string, range = twoWeeks) => expectStatus(
-    send('/availability', token, { ...range, hostingConfirmed: true }, key), 201,
+    send('/availability', token, publication(range), key), 201,
   );
   const listing = await publish(host, 'host-publish');
   const elsewhere = await publish(otherHost, 'other-publishes');
@@ -70,7 +72,8 @@ test('booking validates both leases, authorization, subranges, caps and replay',
   await expectStatus(send(book, traveler, dates('2027-01-10', '2027-01-25'), 'over-duration'), 422, 'stay_limit');
   await expectStatus(send(book, traveler, dates('2027-01-09', '2027-01-10'), 'outside-window'), 409, 'outside_availability');
   await expectStatus(send(book, traveler, { ...oneNight, roomId: 'other' }, 'ownership-field'), 400, 'invalid_fields');
-  const first = await expectStatus(send(book, traveler, oneNight, 'booking-key'), 201);
+  const firstReview = await expectStatus(send(book, traveler, oneNight, 'booking-key'), 201);
+  const { booking: first } = await expectStatus(send('/booking-reviews/' + firstReview.id + '/confirm', traveler, confirmation), 200);
   assert.equal(first.nights, 1);
   assert.equal(first.otherParticipant.displayName, 'Demo resident · Paris');
   assert.equal(first.status, 'confirmed');
@@ -94,7 +97,8 @@ test('booking validates both leases, authorization, subranges, caps and replay',
   await expectStatus(send('/bookings/' + first.id + '/cancel', otherTraveler, {}), 404, 'booking_not_found');
   await expectStatus(send('/availability/' + listing.id + '/withdraw', otherTraveler, {}), 404, 'availability_not_found');
   await expectStatus(send('/availability/' + listing.id + '/withdraw', host, {}), 409, 'withdrawal_blocked');
-  const full = await expectStatus(send('/availability/' + elsewhere.id + '/bookings', otherTraveler, twoWeeks, 'two-week-booking'), 201);
+  const fullReview = await expectStatus(send('/availability/' + elsewhere.id + '/bookings', otherTraveler, twoWeeks, 'two-week-booking'), 201);
+  const { booking: full } = await expectStatus(send('/booking-reviews/' + fullReview.id + '/confirm', otherTraveler, confirmation), 200);
   assert.equal(full.nights, 14);
   await expectStatus(send('/availability/' + elsewhere.id, traveler), 404, 'availability_not_found');
   const offers = await expectStatus(send('/availability', traveler), 200);
@@ -121,33 +125,39 @@ test('cancellation enforces the exact 48-hour deadline and releases dates', asyn
   const traveler = service.store.issueSession('demo-paris').token;
   const otherTraveler = service.store.issueSession('demo-london').token;
   const send = (path: string, token?: string, body?: object, key?: string) => request(service.origin, path, token, body, key);
-  const listing = await expectStatus(send('/availability', host, { ...twoWeeks, hostingConfirmed: true }, 'cancel-listing'), 201);
+  const listing = await expectStatus(send('/availability', host, publication(twoWeeks), 'cancel-listing'), 201);
   const path = '/availability/' + listing.id;
-  const initial = await expectStatus(send(path + '/bookings', traveler, oneNight, 'before-deadline'), 201);
-  assert.equal(initial.cancellationDeadline, '2027-01-08T14:00:00.000Z');
-  now = new Date('2027-01-08T13:59:59.999Z');
+  const initialReview = await expectStatus(send(path + '/bookings', traveler, oneNight, 'before-deadline'), 201);
+  const { booking: initial } = await expectStatus(send('/booking-reviews/' + initialReview.id + '/confirm', traveler, confirmation), 200);
+  assert.equal(initial.cancellationDeadline, '2027-01-08T17:00:00.000Z');
+  now = new Date('2027-01-08T16:59:59.999Z');
   const cancelled = await expectStatus(send('/bookings/' + initial.id + '/cancel', traveler, {}), 200);
   assert.equal(cancelled.status, 'cancelled');
   assert.equal(cancelled.cancellationBlockedReason, 'cancelled');
+  const refund = await expectStatus(send('/bookings/' + initial.id + '/settlement', traveler), 200);
+  assert.equal(refund.refund, initialReview.deposit.total);
   assert.equal((await expectStatus(send('/bookings/' + initial.id + '/cancel', host, {}), 200)).status, 'cancelled');
-  const replacement = await expectStatus(send(path + '/bookings', otherTraveler, oneNight, 'release-booking'), 201);
-  now = new Date('2027-01-08T14:00:00.000Z');
+  const replacementReview = await expectStatus(send(path + '/bookings', otherTraveler, oneNight, 'release-booking'), 201);
+  const { booking: replacement } = await expectStatus(send('/booking-reviews/' + replacementReview.id + '/confirm', otherTraveler, confirmation), 200);
+  now = new Date('2027-01-08T17:00:00.000Z');
   assert.equal((await expectStatus(send('/bookings/' + replacement.id, host), 200)).canCancel, false);
   await expectStatus(send('/bookings/' + replacement.id + '/cancel', host, {}), 409, 'cancellation_blocked');
-  now = new Date('2027-01-08T14:00:00.001Z');
+  now = new Date('2027-01-08T17:00:00.001Z');
   await expectStatus(send('/bookings/' + replacement.id + '/cancel', otherTraveler, {}), 409, 'cancellation_blocked');
   assert.equal((await expectStatus(send(path, host), 200)).bookings.length, 2);
   const unbooked = dates('2027-01-24', '2027-01-25');
-  const separate = await expectStatus(send('/availability', host, { ...unbooked, hostingConfirmed: true }, 'withdraw-listing'), 201);
+  const separate = await expectStatus(send('/availability', host, publication(unbooked), 'withdraw-listing'), 201);
   const withdrawal = '/availability/' + separate.id + '/withdraw';
   assert.equal((await expectStatus(send(withdrawal, host, {}), 200)).status, 'cancelled');
   assert.equal((await expectStatus(send(withdrawal, host, {}), 200)).publicationStatus, 'withdrawn');
   await expectStatus(send('/availability/' + separate.id, traveler), 404, 'availability_not_found');
-  await expectStatus(send('/availability', host, { ...unbooked, hostingConfirmed: true }, 'replacement-listing'), 201);
+  await expectStatus(send('/availability', host, publication(unbooked), 'replacement-listing'), 201);
   assert.equal((await expectStatus(send('/my-availability', host), 200)).length, 3);
   now = new Date('2027-01-25T18:00:00Z');
   const newHostSession = service.store.issueSession('demo-brussels').token;
-  assert.equal((await expectStatus(send('/bookings/' + replacement.id, newHostSession), 200)).status, 'completed');
+  assert.equal((await expectStatus(send('/bookings/' + replacement.id + '/operations', newHostSession), 200)).state, 'confirmed');
+  assert.equal((await expectStatus(send('/bookings/' + replacement.id + '/operations', newHostSession, { action: 'record_no_show' }), 200)).state, 'no_show');
+  assert.equal((await expectStatus(send('/credits', newHostSession), 200)).balance, 0);
 });
 
 test('destination-local check-in handles DST gaps, folds and year boundaries', () => {
@@ -176,15 +186,19 @@ test('independent API processes cannot double-book a room or traveler', { timeou
     const first = await worker('demo-brussels');
     const second = await worker('demo-london');
     const listing = await expectStatus(request(host.origin, '/availability', host.token,
-      { ...twoWeeks, hostingConfirmed: true }, 'booking-race-host'), 201);
+      publication(twoWeeks), 'booking-race-host'), 201);
     const path = '/availability/' + listing.id + '/bookings';
     const results = await Promise.all([first, second].map((actor, index) =>
       request(actor.origin, path, actor.token, oneNight, 'booking-race-' + index)));
     assert.deepEqual(results.map((result) => result.status).sort(), [201, 409]);
+    const winner = results.findIndex((result) => result.status === 201);
+    const review = await results[winner].json();
+    const actor = [first, second][winner];
+    await expectStatus(request(actor.origin, '/booking-reviews/' + review.id + '/confirm', actor.token, confirmation), 200);
     assert.equal((await expectStatus(request(host.origin, '/bookings', host.token), 200)).length, 1);
     const secondHost = await worker('demo-madrid');
     const elsewhere = await expectStatus(request(secondHost.origin, '/availability', secondHost.token,
-      { ...twoWeeks, hostingConfirmed: true }, 'booking-race-elsewhere'), 201);
+      publication(twoWeeks), 'booking-race-elsewhere'), 201);
     const adjacent = dates('2027-01-11', '2027-01-12');
     const acrossDestinations = await Promise.all([
       request(first.origin, path, first.token, adjacent, 'traveler-race-first'),

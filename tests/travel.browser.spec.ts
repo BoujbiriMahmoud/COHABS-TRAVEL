@@ -12,7 +12,7 @@ async function capture(page: Page, info: TestInfo, file: string) {
   await page.screenshot({ path: info.outputPath(file), animations: 'disabled' });
 }
 
-test('discovers and publishes a dated stay with refresh, retry and responsive layout', async ({ page }, info) => {
+test('preserves marketplace and date selection while blocking publish without explicit terms', async ({ page }, info) => {
   const service = await testService();
   let failNextPublication = true;
   let enrollments = 0;
@@ -93,16 +93,15 @@ test('discovers and publishes a dated stay with refresh, retry and responsive la
     await expect(page.getByTestId('travel-nights')).toHaveText('1 night');
     await expect(page.getByTestId('travel-published')).toHaveCount(0);
     await submit.click();
-    await expect(page.getByTestId('travel-published')).toBeVisible();
-    await expect(page.getByTestId('travel-stay')).toHaveCount(1);
-    await expect(page.getByTestId('travel-stay').first()).toContainText('Demo House 1');
+    await expect(page.getByTestId('travel-publish-error')).toContainText('Explicitly accept the demo terms');
+    await expect(page.getByTestId('travel-published')).toHaveCount(0);
 
     const otherResident = service.store.issueSession('demo-paris');
     const discovery = await fetch(service.origin + '/api/travel/availability', {
       headers: { Authorization: 'Bearer ' + otherResident.token },
     });
     expect(discovery.status).toBe(200);
-    expect((await discovery.json()).offers).toEqual(expect.arrayContaining([
+    expect((await discovery.json()).offers).not.toEqual(expect.arrayContaining([
       expect.objectContaining({ startDate: '2026-12-29', checkoutDate: '2026-12-30', nights: 1 }),
     ]));
     expect(errors).toEqual([]);
