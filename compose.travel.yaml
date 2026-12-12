@@ -1,0 +1,37 @@
+name: cohabs-travel-sprint1
+
+services:
+  travel-api:
+    image: node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
+    user: node
+    init: true
+    working_dir: /workspace
+    command: ['node', 'server/travel/index.ts']
+    environment:
+      COHABS_TRAVEL_ENABLE_DEMO: '1'
+      COHABS_TRAVEL_BIND: 0.0.0.0
+      COHABS_TRAVEL_ORGANIZER: /organizer
+      COHABS_TRAVEL_DB: /home/node/travel.sqlite
+      COHABS_TRAVEL_CHECK_IN: '${COHABS_TRAVEL_CHECK_IN:-18:00}'
+      COHABS_TRAVEL_CHECK_OUT: '${COHABS_TRAVEL_CHECK_OUT:-10:00}'
+      COHABS_TRAVEL_SECURITY_HOLD_CENTS: '${COHABS_TRAVEL_SECURITY_HOLD_CENTS:-10000}'
+      COHABS_TRAVEL_BOOKING_FEE_CENTS: '${COHABS_TRAVEL_BOOKING_FEE_CENTS:-2000}'
+      COHABS_TRAVEL_CLEANING_FEE_CENTS: '${COHABS_TRAVEL_CLEANING_FEE_CENTS:-3000}'
+      COHABS_TRAVEL_INSURANCE_FEE_CENTS: '${COHABS_TRAVEL_INSURANCE_FEE_CENTS:-500}'
+    ports:
+      - '127.0.0.1:8083:8083'
+    volumes:
+      - ./server:/workspace/server:ro
+      - ./src/features/travel/model.ts:/workspace/src/features/travel/model.ts:ro
+      - ./.local/travel:/organizer:ro
+      - travel-data:/home/node
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:8083/health').then((r) => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 5
+
+volumes:
+  travel-data:
