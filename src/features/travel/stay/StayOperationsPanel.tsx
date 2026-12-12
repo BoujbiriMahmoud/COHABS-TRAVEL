@@ -209,9 +209,9 @@ function SettlementLines({ settlement }: { settlement: DemoSettlement }) {
   );
 }
 
-/** Loads the stay lifecycle once per screen; it refreshes every 10 s so each phone sees the other resident's actions. */
+/** Loads the stay lifecycle once per screen; it refreshes every 5 s so each phone sees the other resident's actions. */
 export function useStayExtras(booking: Booking) {
-  return useTravelQuery('stay:' + booking.id, () => loadExtras(booking), 10_000);
+  return useTravelQuery('stay:' + booking.id, () => loadExtras(booking), 5_000);
 }
 
 type ExtrasQuery = ReturnType<typeof useStayExtras>;
