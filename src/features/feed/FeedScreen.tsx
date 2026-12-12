@@ -13,7 +13,7 @@ import {
   Status,
   theme,
 } from '../../design-system';
-import { demoHouse } from '../../fixtures/shell';
+import { residentHouse, residentPlace, useResident } from '../resident/ResidentContext';
 
 const agenda = [
   { day: 'MON', title: 'Kitchen reset', time: '18:30 · Shared kitchen' },
@@ -23,11 +23,13 @@ const agenda = [
 
 const notices = [
   {
-    title: 'A new neighbour at Juniper House',
+    id: 'neighbour',
+    title: 'A new neighbour at your house',
     summary: 'House update · Today',
     detail: 'Noor has joined the house. You can meet them at the shared table on Friday.',
   },
   {
+    id: 'book-swap',
     title: 'Book swap shelf',
     summary: 'House update · Monday',
     detail: 'The book swap has moved next to the lounge window. Bring a book or pick one up.',
@@ -35,11 +37,15 @@ const notices = [
 ] as const;
 
 export function FeedScreen() {
-  const [activeNotice, setActiveNotice] = useState<(typeof notices)[number]['title'] | null>(null);
+  const [activeNotice, setActiveNotice] = useState<(typeof notices)[number]['id'] | null>(null);
+  const { state } = useResident();
+  const house = residentHouse(state);
+  const titleOf = (notice: (typeof notices)[number]) =>
+    notice.id === 'neighbour' && house ? 'A new neighbour at ' + house.name : notice.title;
 
   return (
     <Screen testID="feed-screen">
-      <AppHeader title="Feed" subtitle={`${demoHouse.name} · ${demoHouse.city}`} />
+      <AppHeader title="Feed" subtitle={residentPlace(state)} />
 
       <Card tone="inverse">
         <View style={styles.highlight}>
@@ -73,17 +79,17 @@ export function FeedScreen() {
         <SectionHeading title="House notices" />
         <Card>
           {notices.map((notice, index) => (
-            <View key={notice.title}>
+            <View key={notice.id}>
               {index > 0 ? <Divider /> : null}
               <ListRow
-                title={notice.title}
+                title={titleOf(notice)}
                 subtitle={notice.summary}
                 icon="megaphone-outline"
-                expanded={activeNotice === notice.title}
-                trailing={<Icon name={activeNotice === notice.title ? 'chevron-up' : 'chevron-down'} size={theme.icon.sm} color={theme.colors.muted} />}
-                onPress={() => setActiveNotice((current) => current === notice.title ? null : notice.title)}
+                expanded={activeNotice === notice.id}
+                trailing={<Icon name={activeNotice === notice.id ? 'chevron-up' : 'chevron-down'} size={theme.icon.sm} color={theme.colors.muted} />}
+                onPress={() => setActiveNotice((current) => current === notice.id ? null : notice.id)}
               />
-              {activeNotice === notice.title ? (
+              {activeNotice === notice.id ? (
                 <AppText tone="muted" style={styles.noticeDetail}>{notice.detail}</AppText>
               ) : null}
             </View>

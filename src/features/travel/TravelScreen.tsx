@@ -1,43 +1,63 @@
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { AppHeader, AppText, Button, Card, EmptyState, Icon, LoadingState, Screen, SectionHeading, theme } from '../../design-system';
-import { travelApi } from './api';
-import type { Marketplace } from './model';
-import { TravelStayCard } from './TravelStayCard';
+import { AppHeader, AppText, Button, Card, EmptyState, Icon, LoadingState, Screen, SectionHeading, Status, theme } from '../../design-system';
+import { isUnsupported, travelApi } from './api';
+import type { AvailabilityDetail, Booking, Marketplace, TravelStay } from './model';
+import { availabilityStatusLabel, availabilityTone, coverageLabel } from './travel-format';
+import { BookingCard, TravelStayCard } from './TravelStayCard';
+import { useTravelQuery } from './useTravelQuery';
 
-type LoadState = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; data: Marketplace };
+export type TravelView = 'discover' | 'mine' | 'bookings';
 
-export function TravelScreen({ published, onBack, onPublish }: {
+type ViewData =
+  | { view: 'discover'; marketplace: Marketplace }
+  | { view: 'mine'; details: AvailabilityDetail[] | null; legacy: TravelStay[] }
+  | { view: 'bookings'; bookings: Booking[] | null };
+
+async function loadView(view: TravelView): Promise<ViewData> {
+  if (view === 'discover') return { view, marketplace: await travelApi.marketplace() };
+  if (view === 'mine') {
+    try {
+      return { view, details: await travelApi.myAvailability(), legacy: [] };
+    } catch (error) {
+      // Older Travel services list publications without lifecycle details.
+      if (!isUnsupported(error)) throw error;
+      return { view, details: null, legacy: (await travelApi.marketplace()).mine };
+    }
+  }
+  try {
+    return { view, bookings: await travelApi.bookings() };
+  } catch (error) {
+    if (!isUnsupported(error)) throw error;
+    return { view, bookings: null };
+  }
+}
+
+const views: { id: TravelView; title: string }[] = [
+  { id: 'discover', title: 'Available stays' },
+  { id: 'mine', title: 'My availability' },
+  { id: 'bookings', title: 'My bookings' },
+];
+
+const isCurrent = (detail: AvailabilityDetail) =>
+  detail.publicationStatus === 'published' && (detail.status === 'available' || detail.status === 'booked');
+
+export function TravelScreen({ published, initialView, onBack, onPublish, onOpenStay, onOpenBooking }: {
   published?: string;
+  initialView?: TravelView;
   onBack: () => void;
   onPublish: () => void;
+  onOpenStay: (id: string) => void;
+  onOpenBooking: (id: string) => void;
 }) {
-  const [selection, setSelection] = useState<{ published?: string; view: 'discover' | 'mine' }>();
-  const view = selection && selection.published === published ? selection.view : published ? 'mine' : 'discover';
+  const fallback: TravelView = published ? 'mine' : initialView ?? 'discover';
+  const [selection, setSelection] = useState<{ published?: string; view: TravelView }>();
+  const view = selection && selection.published === published ? selection.view : fallback;
   const [city, setCity] = useState('');
-  const [revision, retry] = useState(0);
-  const [result, setResult] = useState<(Exclude<LoadState, { status: 'loading' }> & { key: string }) | null>(null);
   const [plusFocused, setPlusFocused] = useState(false);
-  const key = (published ?? '') + ':' + revision;
-  const state: LoadState = result?.key === key ? result : { status: 'loading' };
-
-  useFocusEffect(useCallback(() => {
-    let active = true;
-    travelApi.marketplace().then(
-      (data) => { if (active) setResult({ status: 'ready', data, key }); },
-      (error: Error) => { if (active) setResult({ status: 'error', message: error.message, key }); },
-    );
-    return () => { active = false; };
-  }, [key]));
-
-  const destinations = state.status === 'ready'
-    ? [...new Set(state.data.offers.map((stay) => stay.house.city))].sort()
-    : [];
-  const stays = state.status === 'ready'
-    ? view === 'mine' ? state.data.mine : state.data.offers.filter((stay) => !city || stay.house.city === city)
-    : [];
+  const { state, retry } = useTravelQuery('travel:' + view + ':' + (published ?? ''), () => loadView(view));
+  const data = state.status === 'ready' && state.data.view === view ? state.data : null;
 
   return (
     <Screen testID="travel-screen">
@@ -56,45 +76,139 @@ export function TravelScreen({ published, onBack, onPublish }: {
       ) : null}
       <View style={styles.section}>
         <View style={styles.switcher}>
-          <Button title="Available stays" selected={view === 'discover'} onPress={() => setSelection({ view: 'discover', published })}
-            variant={view === 'discover' ? 'primary' : 'secondary'} />
-          <Button title="My availability" selected={view === 'mine'} onPress={() => setSelection({ view: 'mine', published })}
-            variant={view === 'mine' ? 'primary' : 'secondary'} />
+          {views.map((item) => (
+            <Button key={item.id} title={item.title} selected={view === item.id} testID={'travel-view-' + item.id}
+              onPress={() => setSelection({ view: item.id, published })} variant={view === item.id ? 'primary' : 'secondary'} />
+          ))}
         </View>
         <AppText variant="small" tone="muted">Synthetic demo residents and stays</AppText>
       </View>
-      {state.status === 'loading' ? <LoadingState label="Loading stays" /> : null}
+      {state.status === 'loading' || (state.status === 'ready' && !data) ? <LoadingState label="Loading stays" /> : null}
       {state.status === 'error' ? (
         <Card>
-          <EmptyState icon="cloud-offline-outline" title="Couldn’t load stays" description={state.message}
-            action={<Button title="Retry" onPress={() => retry((value) => value + 1)} />} />
+          <EmptyState icon="cloud-offline-outline" title="Couldn’t load Travel" description={state.error.message}
+            action={<Button title="Retry" onPress={retry} />} />
         </Card>
       ) : null}
-      {state.status === 'ready' ? (
+      {data?.view === 'discover' ? (
+        <Discover marketplace={data.marketplace} city={city} onCity={setCity} onOpenStay={onOpenStay} />
+      ) : null}
+      {data?.view === 'mine' ? (
+        <MyAvailability details={data.details} legacy={data.legacy} onPublish={onPublish} onOpenStay={onOpenStay} />
+      ) : null}
+      {data?.view === 'bookings' ? <MyBookings bookings={data.bookings} onOpenBooking={onOpenBooking} /> : null}
+    </Screen>
+  );
+}
+
+function Discover({ marketplace, city, onCity, onOpenStay }: {
+  marketplace: Marketplace;
+  city: string;
+  onCity: (city: string) => void;
+  onOpenStay: (id: string) => void;
+}) {
+  const destinations = [...new Set(marketplace.offers.map((stay) => stay.house.city))].sort();
+  const stays = marketplace.offers.filter((stay) => !city || stay.house.city === city);
+  return (
+    <View style={styles.section}>
+      {destinations.length ? (
         <View style={styles.section}>
-          {view === 'discover' && destinations.length ? (
-            <View style={styles.section}>
-              <SectionHeading title="Destinations" />
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-                <Button title="All cities" selected={!city} variant={!city ? 'primary' : 'secondary'} onPress={() => setCity('')} />
-                {destinations.map((destination) => (
-                  <Button key={destination} title={destination} selected={city === destination}
-                    variant={city === destination ? 'primary' : 'secondary'} onPress={() => setCity(destination)} />
-                ))}
-              </ScrollView>
-            </View>
-          ) : null}
-          <SectionHeading title={view === 'mine' ? 'Published dates' : 'Available stays'} />
-          {stays.length ? stays.map((stay) => <TravelStayCard key={stay.id} stay={stay} />) : (
-            <Card tone="soft">
-              <EmptyState icon="calendar-outline" title={view === 'mine' ? 'No dates published yet' : 'No stays available'}
-                description={city && view === 'discover' ? 'Try another destination.' : undefined}
-                action={view === 'mine' ? <Button title="Publish availability" onPress={onPublish} /> : undefined} />
-            </Card>
-          )}
+          <SectionHeading title="Destinations" />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+            <Button title="All cities" selected={!city} variant={!city ? 'primary' : 'secondary'} onPress={() => onCity('')} />
+            {destinations.map((destination) => (
+              <Button key={destination} title={destination} selected={city === destination}
+                variant={city === destination ? 'primary' : 'secondary'} onPress={() => onCity(destination)} />
+            ))}
+          </ScrollView>
         </View>
       ) : null}
-    </Screen>
+      <SectionHeading title="Available stays" />
+      {stays.length ? stays.map((stay) => (
+        <TravelStayCard key={stay.id} stay={stay} onPress={() => onOpenStay(stay.id)} />
+      )) : (
+        <Card tone="soft">
+          <EmptyState icon="calendar-outline" title="No stays available"
+            description={city ? 'Try another destination.' : 'Check back when other residents publish their rooms.'} />
+        </Card>
+      )}
+    </View>
+  );
+}
+
+function MyAvailability({ details, legacy, onPublish, onOpenStay }: {
+  details: AvailabilityDetail[] | null;
+  legacy: TravelStay[];
+  onPublish: () => void;
+  onOpenStay: (id: string) => void;
+}) {
+  const empty = (
+    <Card tone="soft">
+      <EmptyState icon="calendar-outline" title={details?.length ? 'No upcoming availability' : 'No dates published yet'}
+        action={<Button title="Publish availability" onPress={onPublish} />} />
+    </Card>
+  );
+  if (!details) {
+    return (
+      <View style={styles.section}>
+        <SectionHeading title="Published dates" subtitle="Details and management aren’t available on this Travel service yet." />
+        {legacy.length ? legacy.map((stay) => <TravelStayCard key={stay.id} stay={stay} />) : empty}
+      </View>
+    );
+  }
+  const current = details.filter(isCurrent);
+  const history = details.filter((detail) => !isCurrent(detail));
+  const card = (detail: AvailabilityDetail) => (
+    <TravelStayCard key={detail.stay.id} stay={detail.stay} onPress={() => onOpenStay(detail.stay.id)}>
+      <View style={styles.statuses}>
+        <Status label={availabilityStatusLabel[detail.status]} tone={availabilityTone(detail.status)} />
+        <Status label={coverageLabel[detail.bookingStatus]} />
+      </View>
+    </TravelStayCard>
+  );
+  return (
+    <View style={styles.section}>
+      <SectionHeading title="Published dates" />
+      {current.length ? current.map(card) : empty}
+      {history.length ? (
+        <View style={styles.section}>
+          <SectionHeading title="Past and withdrawn" />
+          {history.map(card)}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function MyBookings({ bookings, onOpenBooking }: { bookings: Booking[] | null; onOpenBooking: (id: string) => void }) {
+  if (!bookings) {
+    return (
+      <Card tone="soft">
+        <EmptyState icon="construct-outline" title="Bookings aren’t available yet"
+          description="This Travel service doesn’t support bookings yet. Nothing has been booked." />
+      </Card>
+    );
+  }
+  const upcoming = bookings.filter((booking) => booking.status === 'confirmed');
+  const past = bookings.filter((booking) => booking.status !== 'confirmed');
+  return (
+    <View style={styles.section}>
+      <SectionHeading title="Upcoming" subtitle="Stays you booked and guests in your room" />
+      {upcoming.length ? upcoming.map((booking) => (
+        <BookingCard key={booking.id} booking={booking} onPress={() => onOpenBooking(booking.id)} />
+      )) : (
+        <Card tone="soft">
+          <EmptyState icon="airplane-outline" title="No upcoming bookings"
+            description="Book an available stay to see it here." />
+        </Card>
+      )}
+      {past.length ? (
+        <View style={styles.section}>
+          <SectionHeading title="Past and cancelled" />
+          {past.map((booking) => <BookingCard key={booking.id} booking={booking} onPress={() => onOpenBooking(booking.id)} />)}
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -109,4 +223,5 @@ const styles = StyleSheet.create({
   section: { gap: theme.spacing.md },
   switcher: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
   chips: { gap: theme.spacing.sm },
+  statuses: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.xs },
 });

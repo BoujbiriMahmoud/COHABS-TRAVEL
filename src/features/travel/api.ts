@@ -1,18 +1,44 @@
 import Constants from 'expo-constants';
+import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
 import type {
   AvailabilityDetail, Booking, DateRange, DemoPersona, DemoSession, Marketplace, MyResidence, MyRoom, Problem,
   PublishAvailability, TravelStay,
 } from './model';
-import { readSession, writeSession } from './session-storage';
+import { readPersona, readSession, writePersona, writeSession } from './session-storage';
 
 let session: Promise<string> | undefined;
+
+// Resident-scoped data version: bumped after every confirmed mutation or deliberate account switch so
+// that every mounted surface (Feed, House, You, Travel, details) reloads instead of showing stale data.
+let dataVersion = 0;
+let sessionEnded = false;
+let persona = readPersona();
+const listeners = new Set<() => void>();
+
+function emit() {
+  for (const listener of listeners) listener();
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
+export function refreshTravelData() {
+  dataVersion++;
+  emit();
+}
+
+export const useTravelDataVersion = () => useSyncExternalStore(subscribe, () => dataVersion, () => dataVersion);
+export const useSessionEnded = () => useSyncExternalStore(subscribe, () => sessionEnded, () => sessionEnded);
+export const useDemoPersona = () => useSyncExternalStore(subscribe, () => persona, () => persona);
 
 function apiOrigin() {
   const expoHost = Constants.expoConfig?.hostUri ?? Constants.expoGoConfig?.debuggerHost;
   const host = Platform.OS === 'web' ? globalThis.location?.hostname : expoHost?.split(':')[0];
-  return 'http://' + (host || '127.0.0.1') + ':8083';
+  return 'http://' + (host || '127.0.0.1') + ':' + (process.env.EXPO_PUBLIC_TRAVEL_API_PORT || '8083');
 }
 
 export function mediaUrl(path: string) {
@@ -28,6 +54,11 @@ export class TravelApiError extends Error {
     this.code = problem.code;
     this.field = problem.field;
   }
+}
+
+/** The connected Travel service predates this route. Never treat this as an empty or successful result. */
+export function isUnsupported(error: unknown) {
+  return error instanceof TravelApiError && error.code === 'not_found';
 }
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
@@ -58,16 +89,20 @@ function post(body: object, key?: string): RequestInit {
   };
 }
 
-async function openSession(persona?: DemoPersona) {
-  const result = await request<DemoSession>('/demo/session', post(persona ? { persona } : {}));
+async function openSession(choice?: DemoPersona) {
+  const result = await request<DemoSession>('/demo/session', post(choice ? { persona: choice } : {}));
   writeSession(result.token);
+  persona = result.persona ?? choice ?? null;
+  writePersona(persona);
+  sessionEnded = false;
   return result.token;
 }
 
 function getSession() {
   if (!session) {
     const saved = readSession();
-    const start = saved ? Promise.resolve(saved) : openSession();
+    // Only a resident without any saved session is enrolled automatically, with the server default.
+    const start = saved ? Promise.resolve(saved) : openSession().then((token) => { emit(); return token; });
     session = start;
     void start.catch(() => { if (session === start) session = undefined; });
   }
@@ -80,25 +115,41 @@ async function authenticated<T>(path: string, options?: RequestInit): Promise<T>
     return await request<T>(path, { ...options, headers: { ...options?.headers, Authorization: 'Bearer ' + token } });
   } catch (error) {
     if (error instanceof TravelApiError && error.code === 'unauthenticated') {
-      throw new TravelApiError({ code: 'unauthenticated', message: 'Your demo session expired. Choose a demo resident in You.' });
+      // Keep the saved token and never enrol again: the resident must choose a demo account explicitly.
+      if (!sessionEnded) {
+        sessionEnded = true;
+        emit();
+      }
+      throw new TravelApiError({ code: 'unauthenticated', message: 'Your demo session expired. Choose a demo resident to continue.' });
     }
     throw error;
   }
 }
 
-async function selectDemoPersona(persona: DemoPersona) {
+/**
+ * Replace the session with a deliberately chosen demo account. The current session stays in use unless the
+ * server confirms the new one; then every resident-scoped surface reloads.
+ */
+async function selectDemoPersona(choice: DemoPersona) {
   const previous = session;
   const next = (async () => {
     await previous?.catch(() => undefined);
-    return openSession(persona);
+    return openSession(choice);
   })();
   session = next;
   try {
     await next;
   } catch (error) {
     if (session === next) session = previous;
+    if (error instanceof TravelApiError && (error.code === 'invalid_fields' || error.code === 'invalid_persona')) {
+      throw new TravelApiError({
+        code: 'persona_unavailable',
+        message: 'This Travel service can’t switch to that demo account. You’re still using your current account.',
+      });
+    }
     throw error;
   }
+  refreshTravelData();
 }
 
 export const travelApi = {
@@ -116,3 +167,7 @@ export const travelApi = {
   booking: (id: string) => authenticated<Booking>('/bookings/' + encodeURIComponent(id)),
   cancelBooking: (id: string) => authenticated<Booking>('/bookings/' + encodeURIComponent(id) + '/cancel', post({})),
 };
+
+export function requestKey() {
+  return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+}

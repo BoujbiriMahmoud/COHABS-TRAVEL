@@ -1,5 +1,7 @@
 import type { IconName } from '../../design-system';
-import { demoHouse } from '../../fixtures/shell';
+import { sampleHousemates, sharedRooms } from '../../fixtures/shell';
+
+type HomeHouse = { name: string; city: string } | null;
 
 export const categories = ['clubs', 'events', 'people', 'houses'] as const;
 export type Category = (typeof categories)[number];
@@ -16,7 +18,8 @@ type CommunityGroup = {
   entries: readonly [CommunityEntry, ...CommunityEntry[]];
 };
 
-export const community: Record<Category, CommunityGroup> = {
+/** Static synthetic community content around the resident's API-assigned house. */
+export const communityFor = (home: HomeHouse): Record<Category, CommunityGroup> => ({
   clubs: {
     title: 'Clubs',
     icon: 'sparkles-outline',
@@ -40,7 +43,7 @@ export const community: Record<Category, CommunityGroup> = {
       {
         title: 'Sunday supper',
         subtitle: 'Sunday at 18:30',
-        description: `Bring a dish to share at ${demoHouse.name} and meet neighbors around the table.`,
+        description: `Bring a dish to share at ${home?.name ?? 'your house'} and meet neighbors around the table.`,
       },
       {
         title: 'Board game night',
@@ -54,13 +57,13 @@ export const community: Record<Category, CommunityGroup> = {
     icon: 'people-outline',
     entries: [
       {
-        title: demoHouse.residents[1],
-        subtitle: demoHouse.name,
+        title: sampleHousemates[0],
+        subtitle: home?.name ?? 'Your house',
         description: 'Likes sketching, cooking for friends, and browsing secondhand bookshops.',
       },
       {
-        title: demoHouse.residents[2],
-        subtitle: demoHouse.name,
+        title: sampleHousemates[1],
+        subtitle: home?.name ?? 'Your house',
         description: 'Enjoys unhurried walks, card games, and finding a new coffee spot.',
       },
     ],
@@ -70,9 +73,9 @@ export const community: Record<Category, CommunityGroup> = {
     icon: 'home-outline',
     entries: [
       {
-        title: demoHouse.name,
-        subtitle: demoHouse.city,
-        description: `A shared house with ${demoHouse.sharedRooms} common spaces for neighbors to get together.`,
+        title: home?.name ?? 'Your house',
+        subtitle: home?.city ?? 'Assigned by Travel',
+        description: `A shared house with ${sharedRooms} common spaces for neighbors to get together.`,
       },
       {
         title: 'Willow House',
@@ -81,4 +84,4 @@ export const community: Record<Category, CommunityGroup> = {
       },
     ],
   },
-};
+});

@@ -5,7 +5,7 @@ import { createCatalogue, type OrganizerSnapshot } from '../server/travel/catalo
 import { createTravelServer } from '../server/travel/http.ts';
 import { TravelStore } from '../server/travel/store.ts';
 
-export const demoOrigin = 'http://127.0.0.1:8081';
+export const demoOrigin = new URL(process.env.COHABS_TEST_BASE_URL ?? 'http://127.0.0.1:8081').origin;
 export const fixtureNow = () => new Date('2026-12-24T11:00:00Z');
 
 export function testSnapshot(): OrganizerSnapshot {

@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, Card, Icon, Status, theme } from '../../design-system';
 import { mediaUrl } from './api';
-import { formatDate, nightLabel, type RoomAttributes, type TravelHouse, type TravelStay } from './model';
+import { nightLabel, type Booking, type DateRange, type RoomAttributes, type TravelHouse, type TravelStay } from './model';
+import { bookingStatusLabel, bookingTone, formatRange, participantLine } from './travel-format';
 
 export function HouseCover({ house, gallery = false }: { house: TravelHouse; gallery?: boolean }) {
   const media = house.media;
@@ -47,25 +48,60 @@ export function RoomDetails({ room }: { room: RoomAttributes }) {
   );
 }
 
-export function TravelStayCard({ stay }: { stay: TravelStay }) {
-  const { house } = stay;
+export function StayDates({ range, nights }: { range: DateRange; nights: number }) {
   return (
-    <Card testID="travel-stay">
+    <View style={styles.dates}>
+      <Icon name="calendar-outline" size={theme.icon.sm} />
+      <AppText style={styles.dateText}>{formatRange(range)}</AppText>
+      <Status label={nightLabel(nights)} tone="accent" />
+    </View>
+  );
+}
+
+export function TravelStayCard({ stay, onPress, children, testID = 'travel-stay' }: {
+  stay: TravelStay;
+  onPress?: () => void;
+  children?: ReactNode;
+  testID?: string;
+}) {
+  const { house } = stay;
+  const label = onPress
+    ? `${house.name}, ${house.city}, ${formatRange(stay)}, ${nightLabel(stay.nights)}. View details`
+    : undefined;
+  return (
+    <Card testID={testID} onPress={onPress} label={label}>
       <HouseCover house={house} />
       <View style={styles.cardText}>
         <AppText variant="label" tone="accent">{house.city}</AppText>
         <AppText variant="title">{house.name}</AppText>
         <AppText variant="small" tone="muted">{house.district}</AppText>
       </View>
-      <View style={styles.dates}>
-        <Icon name="calendar-outline" size={theme.icon.sm} />
-        <AppText style={styles.dateText}>
-          {formatDate(stay.startDate, { day: 'numeric', month: 'short' })} – {formatDate(stay.checkoutDate, { day: 'numeric', month: 'short', year: 'numeric' })}
-        </AppText>
-        <Status label={nightLabel(stay.nights)} tone="accent" />
-      </View>
+      <StayDates range={stay} nights={stay.nights} />
       <RoomDetails room={stay.room} />
+      {children}
       {stay.source === 'demo-seed' ? <AppText tone="muted" variant="small">Demo availability</AppText> : null}
+    </Card>
+  );
+}
+
+export function BookingCard({ booking, onPress }: { booking: Booking; onPress: () => void }) {
+  const { house } = booking;
+  const role = booking.role === 'traveler' ? 'Your stay' : 'Guest in your room';
+  return (
+    <Card testID="travel-booking" onPress={onPress}
+      label={`${role}: ${house.name}, ${house.city}, ${formatRange(booking)}, ${bookingStatusLabel[booking.status]}. View booking`}>
+      <View style={styles.cardText}>
+        <AppText variant="label" tone="accent">{role} · {house.city}</AppText>
+        <AppText variant="title">{house.name}</AppText>
+        <AppText variant="small" tone="muted">{participantLine(booking)}</AppText>
+      </View>
+      <StayDates range={booking} nights={booking.nights} />
+      <View style={styles.attributes}>
+        <Status label={bookingStatusLabel[booking.status]} tone={bookingTone(booking.status)} />
+        {booking.status === 'confirmed' ? (
+          <Status label={booking.canCancel ? 'Cancellable' : 'Cancellation closed'} />
+        ) : null}
+      </View>
     </Card>
   );
 }

@@ -16,7 +16,8 @@ import {
   SectionHeading,
   theme,
 } from '../../design-system';
-import { categories, community, type Category, type CommunityEntry } from './communityFixtures';
+import { residentHouse, useResident } from '../resident/ResidentContext';
+import { categories, communityFor, type Category, type CommunityEntry } from './communityFixtures';
 
 type Selection = { category: Category; entry: CommunityEntry };
 
@@ -24,6 +25,7 @@ export function CommunityScreen({ onOpenTravel }: { onOpenTravel: () => void }) 
   const [category, setCategory] = useState<Category | null>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [query, setQuery] = useState('');
+  const community = communityFor(residentHouse(useResident().state));
 
   function showDirectory(nextCategory: Category) {
     setQuery('');
