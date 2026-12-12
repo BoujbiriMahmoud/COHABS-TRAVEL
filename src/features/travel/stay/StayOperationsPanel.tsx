@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 
-import { AppText, Button, Card, Divider, LoadingState, SectionHeading, Status, theme } from '../../../design-system';
+import { AppText, Button, Card, Divider, Icon, LoadingState, SectionHeading, Status, theme } from '../../../design-system';
 import { authorizedImage, isUnsupported, refreshTravelData, TravelApiError, travelApi } from '../api';
 import type { Booking } from '../model';
 import type { BookingReview, DemoSettlement, StayAction, StayOperations, TermsDocument } from '../scenario2-model';
@@ -9,7 +9,7 @@ import { ConfirmPanel, failureOf } from '../StayActions';
 import { formatDuration, formatInstant, formatMoney } from '../travel-format';
 import { useTravelQuery } from '../useTravelQuery';
 
-type StayExtras = {
+export type StayExtras = {
   operations: StayOperations | null;
   settlement: DemoSettlement | null;
   review: BookingReview | null;
@@ -102,7 +102,7 @@ function Countdown({ operations, receivedAt, timezone, onElapsed }: {
   const label = before ? (remaining ? 'Check-in in' : 'Check-in is open') : (remaining ? 'Checkout in' : 'Checkout time has passed');
   return (
     <View style={styles.countdown} testID="stay-countdown">
-      <AppText variant="small" tone="muted">{label}</AppText>
+      <AppText variant="label" tone="muted">{label}</AppText>
       {remaining ? <AppText variant="display" accessibilityLiveRegion="none">{formatDuration(remaining)}</AppText> : null}
       <AppText variant="small" tone="muted">
         {before ? 'From ' + formatInstant(operations.checkInAt, timezone) : 'By ' + formatInstant(operations.checkoutAt, timezone)}
@@ -209,10 +209,51 @@ function SettlementLines({ settlement }: { settlement: DemoSettlement }) {
   );
 }
 
+/** Loads the stay lifecycle once per screen; it refreshes every 10 s so each phone sees the other resident's actions. */
+export function useStayExtras(booking: Booking) {
+  return useTravelQuery('stay:' + booking.id, () => loadExtras(booking), 10_000);
+}
+
+type ExtrasQuery = ReturnType<typeof useStayExtras>;
+
+/** The first thing a resident sees on a booking: confirmation, state and the countdown, straight from the server. */
+export function StayOverview({ booking, created, extras }: { booking: Booking; created: boolean; extras: ExtrasQuery }) {
+  const { state, retry } = extras;
+  const operations = state.status === 'ready' ? state.data.operations : null;
+  const confirmedNow = created && booking.status === 'confirmed';
+  const counting = operations?.state === 'confirmed' || operations?.state === 'in_stay';
+  if (!confirmedNow && !counting) return null;
+  return (
+    <Card tone={confirmedNow ? 'soft' : 'base'} testID="stay-overview">
+      {confirmedNow ? (
+        <View style={styles.confirmed}>
+          <View style={styles.confirmedIcon}><Icon name="checkmark" size={theme.icon.md} color={theme.colors.inverse} /></View>
+          <View style={styles.flex}>
+            <AppText variant="subtitle" accessibilityRole="header" accessibilityLiveRegion="polite" testID="booking-confirmed">
+              Booking confirmed
+            </AppText>
+            <AppText tone="muted" variant="small">
+              The simulated deposit is authorized and your host can now see your booking. It’s under My bookings.
+            </AppText>
+          </View>
+        </View>
+      ) : null}
+      {operations && counting && state.status === 'ready' ? (
+        <>
+          {confirmedNow ? <Divider /> : null}
+          <Countdown key={state.data.receivedAt} operations={operations} receivedAt={state.data.receivedAt}
+            timezone={booking.house.timezone} onElapsed={retry} />
+        </>
+      ) : null}
+      {state.status === 'loading' ? <LoadingState label="Loading your stay" /> : null}
+    </Card>
+  );
+}
+
 /** Scenario 2 stay lifecycle for a confirmed booking. Every state and permitted action comes from the server. */
-export function StayOperationsPanel({ booking }: { booking: Booking }) {
-  const { state, retry } = useTravelQuery('stay:' + booking.id, () => loadExtras(booking));
-  if (state.status === 'loading') return <LoadingState label="Loading your stay" />;
+export function StayOperationsPanel({ booking, extras }: { booking: Booking; extras: ExtrasQuery }) {
+  const { state, retry } = extras;
+  if (state.status === 'loading') return null;
   if (state.status === 'error') {
     return (
       <Card>
@@ -221,7 +262,7 @@ export function StayOperationsPanel({ booking }: { booking: Booking }) {
       </Card>
     );
   }
-  const { operations, settlement, review, terms, receivedAt } = state.data;
+  const { operations, settlement, review, terms } = state.data;
   const zone = booking.house.timezone;
   const traveler = booking.role === 'traveler';
 
@@ -255,8 +296,6 @@ export function StayOperationsPanel({ booking }: { booking: Booking }) {
                 <View testID="stay-access"><Status label="Simulated access active" tone="accent" /></View>
               ) : null}
             </View>
-            <Countdown key={receivedAt} operations={operations} receivedAt={receivedAt} timezone={zone} onElapsed={retry} />
-            <Divider />
             <Actions booking={booking} operations={operations} refreshing={state.refreshing} />
           </Card>
           {operations.state === 'confirmed' ? (
@@ -304,6 +343,10 @@ const styles = StyleSheet.create({
   stack: { gap: theme.spacing.xs },
   statuses: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.xs },
   countdown: { gap: theme.spacing.xs },
+  confirmed: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md },
+  confirmedIcon: {
+    width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.positive,
+  },
   line: { flexDirection: 'row', gap: theme.spacing.md },
   flex: { flex: 1, minWidth: 0 },
   photo: { width: '100%', aspectRatio: 4 / 3, borderRadius: theme.radii.md, backgroundColor: theme.colors.surface },

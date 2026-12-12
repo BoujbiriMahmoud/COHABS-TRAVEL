@@ -83,13 +83,6 @@ export function YouScreen() {
       <CreditsCard />
 
       <View style={styles.section}>
-        <SectionHeading title="Demo account" subtitle="Switch synthetic residents to test booking between houses." />
-        <Card>
-          <DemoAccountChooser />
-        </Card>
-      </View>
-
-      <View style={styles.section}>
         <SectionHeading title="Your account" />
         <Card>
           {accountItems.map((item, index) => (
@@ -105,6 +98,14 @@ export function YouScreen() {
           ))}
         </Card>
       </View>
+
+      <View style={styles.demo} testID="demo-tools">
+        <AppText variant="label" tone="muted">Demo only · Travel resident on this device</AppText>
+        <DemoAccountChooser compact />
+        <AppText variant="small" tone="muted">
+          Each phone keeps its own synthetic resident. This switch exists only for the demo.
+        </AppText>
+      </View>
     </Screen>
   );
 }
@@ -114,4 +115,8 @@ const styles = StyleSheet.create({
   profile: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md },
   profileText: { flex: 1, gap: theme.spacing.xs },
   badge: { alignSelf: 'flex-start', marginTop: theme.spacing.md },
+  demo: {
+    gap: theme.spacing.sm, marginTop: theme.spacing.lg, paddingTop: theme.spacing.lg,
+    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.line,
+  },
 });

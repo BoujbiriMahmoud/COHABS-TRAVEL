@@ -2,7 +2,8 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppHeader, AppText, Button, Card, Divider, EmptyState, ListRow, LoadingState, Screen, Status, theme } from '../../design-system';
 import { isUnsupported, travelApi } from './api';
-import { StayOperationsPanel } from './stay/StayOperationsPanel';
+import type { Booking } from './model';
+import { StayOperationsPanel, StayOverview, useStayExtras } from './stay/StayOperationsPanel';
 import { CancelBookingPanel, CancellationTerms } from './StayActions';
 import { bookingStatusLabel, bookingTone, participantLine } from './travel-format';
 import { HouseCover, StayDates } from './TravelStayCard';
@@ -37,21 +38,24 @@ export function BookingDetailScreen({ id, created, onBack, onOpenStay }: {
     );
   }
 
-  const booking = state.data;
+  return <BookingContent booking={state.data} created={created} refreshing={state.refreshing} onBack={onBack} onOpenStay={onOpenStay} />;
+}
+
+function BookingContent({ booking, created, refreshing, onBack, onOpenStay }: {
+  booking: Booking;
+  created: boolean;
+  refreshing: boolean;
+  onBack: () => void;
+  onOpenStay: (id: string) => void;
+}) {
+  const extras = useStayExtras(booking);
   const { house } = booking;
   const traveler = booking.role === 'traveler';
   return (
     <Screen testID="travel-booking-detail-screen">
       <AppHeader title={traveler ? 'Your stay in ' + house.city : 'Guest in your room'} eyebrow={house.city}
         onBack={onBack} backLabel="Back to Travel" />
-      {created && booking.status === 'confirmed' ? (
-        <Card tone="soft">
-          <AppText variant="subtitle" accessibilityLiveRegion="polite" testID="booking-confirmed">Booking confirmed.</AppText>
-          <AppText tone="muted">
-            The simulated deposit is authorized and your host can now see your booking. You’ll find it under My bookings.
-          </AppText>
-        </Card>
-      ) : null}
+      <StayOverview booking={booking} created={created} extras={extras} />
       <Card testID="travel-booking-detail">
         <HouseCover house={house} gallery />
         <View style={styles.text}>
@@ -64,9 +68,9 @@ export function BookingDetailScreen({ id, created, onBack, onOpenStay }: {
         <Divider />
         <CancellationTerms booking={booking} />
         <Divider />
-        <CancelBookingPanel booking={booking} refreshing={state.refreshing} />
+        <CancelBookingPanel booking={booking} refreshing={refreshing} />
       </Card>
-      <StayOperationsPanel booking={booking} />
+      <StayOperationsPanel booking={booking} extras={extras} />
       <Card>
         <ListRow title={traveler ? 'View the published stay' : 'View your availability'} icon="home-outline"
           onPress={() => onOpenStay(booking.availabilityId)} testID="booking-open-stay" />
