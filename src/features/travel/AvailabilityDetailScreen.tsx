@@ -47,7 +47,7 @@ export function AvailabilityDetailScreen({ id, onBack, onReviewed, onOpenBooking
     const missing = state.status === 'error' && state.error.code === 'availability_not_found';
     const unsupported = state.status === 'error' && isUnsupported(state.error);
     return (
-      <Screen testID="travel-stay-detail-screen">
+      <Screen testID="travel-stay-detail-screen" onRefresh={retry}>
         <AppHeader title="Stay details" onBack={onBack} backLabel="Back to Travel" />
         {state.status === 'loading' ? <LoadingState label="Loading stay" /> : null}
         {state.status === 'error' ? (
@@ -77,7 +77,7 @@ export function AvailabilityDetailScreen({ id, onBack, onReviewed, onOpenBooking
   const myStays = detail.bookings.filter((booking) => booking.role === 'traveler');
 
   return (
-    <Screen testID="travel-stay-detail-screen">
+    <Screen testID="travel-stay-detail-screen" onRefresh={retry} refreshing={state.refreshing}>
       <AppHeader title={stay.house.name} eyebrow={stay.house.city} subtitle={stay.house.district}
         onBack={onBack} backLabel="Back to Travel" />
       <Card testID="travel-stay-detail">
@@ -148,7 +148,7 @@ function ineligibleReason(detail: AvailabilityDetail, leaseReason: string | null
   if (leaseReason) return leaseReason;
   if (detail.publicationStatus === 'withdrawn') return 'The host withdrew this availability.';
   if (detail.status === 'completed' || detail.status === 'expired') return 'These dates have passed.';
-  if (!detail.remainingDates.length) return 'All dates for this stay are booked or held for a booking review.';
+  if (!detail.remainingDates.length) return 'All dates for this stay are booked.';
   return 'This stay isn’t open for booking right now. The host may still need to accept the current Terms & Conditions.';
 }
 

@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppText, Button, LoadingState, theme } from '../../design-system';
+import { AppText, LoadingState, theme } from '../../design-system';
 import { TravelApiError, travelApi, useDemoPersona, useSessionEnded } from '../travel/api';
 import type { DemoPersona } from '../travel/model';
+import { useTravelQuery } from '../travel/useTravelQuery';
 import { demoPersonas } from './personas';
 
 /**
@@ -13,6 +14,7 @@ import { demoPersonas } from './personas';
 export function DemoAccountChooser({ compact = false }: { compact?: boolean }) {
   const current = useDemoPersona();
   const ended = useSessionEnded();
+  const { state: profiles } = useTravelQuery('demo-profiles', travelApi.demoProfiles);
   const [pending, setPending] = useState<DemoPersona | null>(null);
   const [error, setError] = useState('');
   const busy = useRef(false);
@@ -37,18 +39,16 @@ export function DemoAccountChooser({ compact = false }: { compact?: boolean }) {
       <View style={styles.options}>
         {demoPersonas.map((persona) => {
           const active = persona.id === current && !ended;
-          const title = active ? persona.label + ' · Current' : persona.label;
-          return compact ? (
-            // Low-key pills for the demo-only strip in You; still a full 44 px touch target.
-            <Pressable key={persona.id} accessibilityRole="button" aria-selected={active} disabled={!!pending || active}
-              aria-disabled={!!pending || active} testID={'demo-account-' + persona.id} onPress={() => choose(persona.id)}
-              style={[styles.pill, active && styles.pillActive]}>
-              <AppText variant="small" style={active ? styles.pillTextActive : undefined}>{title}</AppText>
+          const assignment = profiles.status === 'ready' ? profiles.data.find((item) => item.persona === persona.id) : null;
+          return (
+            <Pressable key={persona.id} accessibilityRole="button" aria-selected={active}
+              disabled={!!pending || active} aria-disabled={!!pending || active}
+              testID={'demo-account-' + persona.id} onPress={() => choose(persona.id)}
+              style={[styles.option, active && styles.optionActive]}>
+              <AppText variant="label">{persona.label}{active ? ' · Current' : ''}</AppText>
+              <AppText variant="small" tone="muted">{persona.role}</AppText>
+              {assignment ? <AppText variant="small" tone="muted">{assignment.house} · {assignment.city}</AppText> : null}
             </Pressable>
-          ) : (
-            <Button key={persona.id} title={title}
-              variant={active ? 'primary' : 'secondary'} selected={active} disabled={!!pending || active}
-              testID={'demo-account-' + persona.id} onPress={() => choose(persona.id)} />
           );
         })}
       </View>
@@ -67,11 +67,10 @@ export function DemoAccountChooser({ compact = false }: { compact?: boolean }) {
 
 const styles = StyleSheet.create({
   list: { gap: theme.spacing.sm },
-  options: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
-  pill: {
-    minHeight: theme.layout.touchTarget, justifyContent: 'center', paddingHorizontal: theme.spacing.md,
-    borderRadius: theme.radii.pill, borderWidth: 1, borderColor: theme.colors.line,
+  options: { gap: theme.spacing.sm },
+  option: {
+    minHeight: theme.layout.touchTarget, justifyContent: 'center', padding: theme.spacing.sm,
+    borderRadius: theme.radii.md, borderWidth: 1, borderColor: theme.colors.line,
   },
-  pillActive: { backgroundColor: theme.colors.tint, borderColor: theme.colors.tint },
-  pillTextActive: { color: theme.colors.positive, fontWeight: '700' },
+  optionActive: { backgroundColor: theme.colors.tint, borderColor: theme.colors.tint },
 });

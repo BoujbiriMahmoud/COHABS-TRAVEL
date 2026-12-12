@@ -21,7 +21,7 @@ export function BookingDetailScreen({ id, created, onBack, onOpenStay }: {
     const missing = state.status === 'error' && state.error.code === 'booking_not_found';
     const unsupported = state.status === 'error' && isUnsupported(state.error);
     return (
-      <Screen testID="travel-booking-detail-screen">
+      <Screen testID="travel-booking-detail-screen" onRefresh={retry}>
         <AppHeader title="Booking" onBack={onBack} backLabel="Back to Travel" />
         {state.status === 'loading' ? <LoadingState label="Loading booking" /> : null}
         {state.status === 'error' ? (
@@ -38,13 +38,15 @@ export function BookingDetailScreen({ id, created, onBack, onOpenStay }: {
     );
   }
 
-  return <BookingContent booking={state.data} created={created} refreshing={state.refreshing} onBack={onBack} onOpenStay={onOpenStay} />;
+  return <BookingContent booking={state.data} created={created} refreshing={state.refreshing} onRefresh={retry}
+    onBack={onBack} onOpenStay={onOpenStay} />;
 }
 
-function BookingContent({ booking, created, refreshing, onBack, onOpenStay }: {
+function BookingContent({ booking, created, refreshing, onRefresh, onBack, onOpenStay }: {
   booking: Booking;
   created: boolean;
   refreshing: boolean;
+  onRefresh: () => void;
   onBack: () => void;
   onOpenStay: (id: string) => void;
 }) {
@@ -52,7 +54,7 @@ function BookingContent({ booking, created, refreshing, onBack, onOpenStay }: {
   const { house } = booking;
   const traveler = booking.role === 'traveler';
   return (
-    <Screen testID="travel-booking-detail-screen">
+    <Screen testID="travel-booking-detail-screen" onRefresh={onRefresh} refreshing={refreshing}>
       <AppHeader title={traveler ? 'Your stay in ' + house.city : 'Guest in your room'} eyebrow={house.city}
         onBack={onBack} backLabel="Back to Travel" />
       <StayOverview booking={booking} created={created} extras={extras} />

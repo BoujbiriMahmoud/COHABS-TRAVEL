@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
 import type {
-  AvailabilityDetail, Booking, DateRange, DemoPersona, DemoSession, Marketplace, MyResidence, MyRoom, Problem,
+  AvailabilityDetail, Booking, DateRange, DemoPersona, DemoProfile, DemoSession, Marketplace, MyResidence, MyRoom, Problem,
   PublishAvailability, TravelStay,
 } from './model';
 import type {
@@ -93,8 +93,11 @@ function post(body: object, key?: string): RequestInit {
   };
 }
 
-async function openSession(choice?: DemoPersona) {
-  const result = await request<DemoSession>('/demo/session', post(choice ? { persona: choice } : {}));
+function openSession(choice?: DemoPersona) {
+  return request<DemoSession>('/demo/session', post(choice ? { persona: choice } : {}));
+}
+
+function saveSession(result: DemoSession, choice?: DemoPersona) {
   writeSession(result.token);
   persona = result.persona ?? choice ?? null;
   writePersona(persona);
@@ -106,7 +109,11 @@ function getSession() {
   if (!session) {
     const saved = readSession();
     // Only a resident without any saved session is enrolled automatically, with the server default.
-    const start = saved ? Promise.resolve(saved) : openSession().then((token) => { emit(); return token; });
+    const start = saved ? Promise.resolve(saved) : openSession().then((result) => {
+      const token = saveSession(result);
+      emit();
+      return token;
+    });
     session = start;
     void start.catch(() => { if (session === start) session = undefined; });
   }
@@ -114,11 +121,14 @@ function getSession() {
 }
 
 async function authenticated<T>(path: string, options?: RequestInit): Promise<T> {
+  const started = getSession();
   try {
-    const token = await getSession();
-    return await request<T>(path, { ...options, headers: { ...options?.headers, Authorization: 'Bearer ' + token } });
+    const token = await started;
+    const data = await request<T>(path, { ...options, headers: { ...options?.headers, Authorization: 'Bearer ' + token } });
+    if (session !== started) throw new TravelApiError({ code: 'session_changed', message: 'Your demo resident changed. Try again.' });
+    return data;
   } catch (error) {
-    if (error instanceof TravelApiError && error.code === 'unauthenticated') {
+    if (session === started && error instanceof TravelApiError && error.code === 'unauthenticated') {
       // Keep the saved token and never enrol again: the resident must choose a demo account explicitly.
       if (!sessionEnded) {
         sessionEnded = true;
@@ -135,16 +145,10 @@ async function authenticated<T>(path: string, options?: RequestInit): Promise<T>
  * server confirms the new one; then every resident-scoped surface reloads.
  */
 async function selectDemoPersona(choice: DemoPersona) {
-  const previous = session;
-  const next = (async () => {
-    await previous?.catch(() => undefined);
-    return openSession(choice);
-  })();
-  session = next;
+  await getSession().catch(() => undefined);
   try {
-    await next;
+    session = Promise.resolve(saveSession(await openSession(choice), choice));
   } catch (error) {
-    if (session === next) session = previous;
     if (error instanceof TravelApiError && (error.code === 'invalid_fields' || error.code === 'invalid_persona')) {
       throw new TravelApiError({
         code: 'persona_unavailable',
@@ -158,6 +162,7 @@ async function selectDemoPersona(choice: DemoPersona) {
 
 export const travelApi = {
   selectDemoPersona,
+  demoProfiles: () => request<DemoProfile[]>('/demo/profiles'),
   myResidence: () => authenticated<MyResidence>('/me'),
   marketplace: () => authenticated<Marketplace>('/availability'),
   myRoom: () => authenticated<MyRoom>('/my-room'),

@@ -19,12 +19,15 @@ export function testSnapshot(): OrganizerSnapshot {
       houseId: 'test-house-' + index, name: 'Demo House ' + (index + 1), city: cities[index % cities.length],
       district: 'Demo District', timezone: 'Europe/Brussels',
     })),
-    residents: cities.map((city, index) => ({
-      memberKey: 'demo-' + city.toLowerCase().replace(' ', '-'), roomId: 'test-room-' + index,
-      houseId: 'test-house-' + index, leaseId: 'test-lease-' + index, roomLabel: 'Room ' + (index + 1),
-      startDate: '2026-11-01', checkoutDate: '2027-02-01', category: 'classic',
-      surface: 17, bathroom: 'private', hasBalcony: 0,
-    })),
+    residents: [...cities.map((city) => 'demo-' + city.toLowerCase().replace(' ', '-')), 'demo-milan-neighbour']
+      .map((memberKey, position) => {
+        const index = memberKey === 'demo-milan-neighbour' ? 9 : position;
+        return {
+          memberKey, roomId: 'test-room-' + index, houseId: 'test-house-' + index, leaseId: 'test-lease-' + index,
+          roomLabel: 'Room ' + (index + 1), startDate: '2026-11-01', checkoutDate: '2027-02-01',
+          category: 'classic', surface: 17, bathroom: 'private', hasBalcony: 0,
+        };
+      }),
   };
 }
 

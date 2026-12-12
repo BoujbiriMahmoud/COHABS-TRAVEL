@@ -115,6 +115,10 @@ export function createTravelServer(store: TravelStore, origins: Set<string>) {
         stream.pipe(response);
         return;
       }
+      if (request.method === 'GET' && pathname === api + '/demo/profiles') {
+        json(response, 200, store.demoProfiles());
+        return;
+      }
       if (request.method === 'POST' && pathname === api + '/demo/session') {
         const body = await readJson(request);
         if (Object.keys(body).some((key) => key !== 'persona')) {

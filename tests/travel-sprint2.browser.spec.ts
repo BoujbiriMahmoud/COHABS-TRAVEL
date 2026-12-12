@@ -41,10 +41,10 @@ async function capture(page: Page, info: TestInfo, file: string) {
   await page.screenshot({ path: info.outputPath(file), animations: 'disabled', fullPage: true });
 }
 
-async function switchAccount(page: Page, persona: 'demo-brussels' | 'demo-paris' | 'demo-london', city: string) {
+async function switchAccount(page: Page, persona: 'demo-brussels' | 'demo-paris', name: string) {
   await page.getByTestId('tab-you').click();
   await page.getByTestId('demo-account-' + persona).click();
-  await expect(page.getByTestId('you-resident-name')).toHaveText('Demo resident · ' + city);
+  await expect(page.getByTestId('you-resident-name')).toHaveText(name);
 }
 
 async function openTravel(page: Page, view: 'Available stays' | 'My availability' | 'My bookings') {
@@ -78,7 +78,7 @@ test('keeps one resident across tabs, publishes, books as another persona and sh
     await expect(page.getByTestId('house-identity')).toContainText('Demo House 1');
     await expect(page.getByTestId('house-identity')).toContainText('Room 1');
     await page.getByTestId('tab-you').click();
-    await expect(page.getByTestId('you-resident-name')).toHaveText('Demo resident · Brussels');
+    await expect(page.getByTestId('you-resident-name')).toHaveText('Paul Publisher');
     await expect(page.getByTestId('you-resident-house')).toHaveText('Demo House 1 · Brussels');
     await page.reload();
     await expect(page.getByTestId('you-resident-house')).toHaveText('Demo House 1 · Brussels');
@@ -109,7 +109,7 @@ test('keeps one resident across tabs, publishes, books as another persona and sh
     await checkWidth(page);
 
     // Switch deliberately to the Paris resident: every tab now shows Paris.
-    await switchAccount(page, 'demo-paris', 'Paris');
+    await switchAccount(page, 'demo-paris', 'Broke Booker');
     await expect(page.getByTestId('you-resident-house')).toHaveText('Demo House 2 · Paris');
     await page.getByTestId('tab-house').click();
     await expect(page.getByTestId('house-identity')).toContainText('Demo House 2');
@@ -139,7 +139,7 @@ test('keeps one resident across tabs, publishes, books as another persona and sh
     await expect(page.getByTestId('booking-confirmed')).toBeVisible();
     const booking = page.getByTestId('travel-booking-detail');
     await expect(booking).toContainText('Demo House 1');
-    await expect(booking).toContainText('Hosted by Demo resident · Brussels');
+    await expect(booking).toContainText('Hosted by Paul Publisher');
     await expect(booking).toContainText('3 nights');
     await expect(page.getByTestId('booking-check-in-at')).toContainText('27 Dec 2026, 18:00');
     await expect(page.getByTestId('booking-deadline')).toContainText('25 Dec 2026, 18:00');
@@ -152,12 +152,12 @@ test('keeps one resident across tabs, publishes, books as another persona and sh
     await expect(page.getByTestId('travel-booking')).toContainText('Confirmed');
 
     // Back as the host: the published stay shows the booking from the API.
-    await switchAccount(page, 'demo-brussels', 'Brussels');
+    await switchAccount(page, 'demo-brussels', 'Paul Publisher');
     await openTravel(page, 'My availability');
     const mine = page.getByTestId('travel-stay').filter({ hasText: 'Demo House 1' });
     await expect(mine).toContainText('Partly booked');
     await mine.click();
-    await expect(page.getByTestId('stay-booking')).toContainText('Demo resident · Paris is staying in your room');
+    await expect(page.getByTestId('stay-booking')).toContainText('Broke Booker is staying in your room');
     await expect(page.getByTestId('stay-remaining-dates')).toContainText('26 Dec – 27 Dec 2026');
     await expect(page.getByTestId('stay-booked-dates')).toContainText('27 Dec – 30 Dec 2026');
     await expect(page.getByTestId('withdraw-blocked')).toContainText('confirmed booking');
@@ -166,7 +166,7 @@ test('keeps one resident across tabs, publishes, books as another persona and sh
     await capture(page, info, 'sprint2-host-detail.png');
 
     await page.reload();
-    await expect(page.getByTestId('stay-booking')).toContainText('Demo resident · Paris');
+    await expect(page.getByTestId('stay-booking')).toContainText('Broke Booker');
     expect(sessions()).toBe(3);
     expect(errors).toEqual([]);
   } finally {
@@ -307,10 +307,10 @@ test('asks for an explicit demo account when the session ends', async ({ page })
     await page.goto('/you');
     await expect(page.getByTestId('session-ended')).toBeVisible();
     await expect(page.getByTestId('session-ended')).toContainText('Choose a demo account');
-    await page.getByTestId('session-ended').getByTestId('demo-account-demo-london').click();
+    await page.getByTestId('session-ended').getByTestId('demo-account-demo-milan-neighbour').click();
     await expect(page.getByTestId('session-ended')).toHaveCount(0);
-    await expect(page.getByTestId('you-resident-name')).toHaveText('Demo resident · London');
-    await expect(page.getByTestId('you-resident-house')).toHaveText('Demo House 6 · London');
+    await expect(page.getByTestId('you-resident-name')).toHaveText('Alex Allrounder');
+    await expect(page.getByTestId('you-resident-house')).toHaveText('Demo House 10 · Milan');
     expect(errors).toEqual([]);
   } finally {
     await service.stop();

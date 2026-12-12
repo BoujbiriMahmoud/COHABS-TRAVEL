@@ -75,7 +75,7 @@ test('booking validates both leases, authorization, subranges, caps and replay',
   const firstReview = await expectStatus(send(book, traveler, oneNight, 'booking-key'), 201);
   const { booking: first } = await expectStatus(send('/booking-reviews/' + firstReview.id + '/confirm', traveler, confirmation), 200);
   assert.equal(first.nights, 1);
-  assert.equal(first.otherParticipant.displayName, 'Demo resident · Paris');
+  assert.equal(first.otherParticipant.displayName, 'Broke Booker');
   assert.equal(first.status, 'confirmed');
   assert.equal((await expectStatus(send(book, traveler, oneNight, 'booking-key'), 200)).id, first.id);
   await expectStatus(send(book, traveler, dates('2027-01-12', '2027-01-13'), 'booking-key'), 409, 'request_conflict');
@@ -188,23 +188,27 @@ test('independent API processes cannot double-book a room or traveler', { timeou
     const listing = await expectStatus(request(host.origin, '/availability', host.token,
       publication(twoWeeks), 'booking-race-host'), 201);
     const path = '/availability/' + listing.id + '/bookings';
+    async function prepare(actor: typeof first, destination: string, range: ReturnType<typeof dates>, key: string) {
+      return expectStatus(request(actor.origin, destination, actor.token, range, key), 201);
+    }
+    const reviews = await Promise.all([first, second].map((actor, index) =>
+      prepare(actor, path, oneNight, 'booking-race-' + index)));
     const results = await Promise.all([first, second].map((actor, index) =>
-      request(actor.origin, path, actor.token, oneNight, 'booking-race-' + index)));
-    assert.deepEqual(results.map((result) => result.status).sort(), [201, 409]);
-    const winner = results.findIndex((result) => result.status === 201);
-    const review = await results[winner].json();
-    const actor = [first, second][winner];
-    await expectStatus(request(actor.origin, '/booking-reviews/' + review.id + '/confirm', actor.token, confirmation), 200);
+      request(actor.origin, '/booking-reviews/' + reviews[index].id + '/confirm', actor.token, confirmation)));
+    assert.deepEqual(results.map((result) => result.status).sort(), [200, 409]);
+    assert.equal((await results.find((result) => result.status === 409)?.json()).code, 'room_booking_conflict');
     assert.equal((await expectStatus(request(host.origin, '/bookings', host.token), 200)).length, 1);
     const secondHost = await worker('demo-madrid');
     const elsewhere = await expectStatus(request(secondHost.origin, '/availability', secondHost.token,
       publication(twoWeeks), 'booking-race-elsewhere'), 201);
     const adjacent = dates('2027-01-11', '2027-01-12');
-    const acrossDestinations = await Promise.all([
-      request(first.origin, path, first.token, adjacent, 'traveler-race-first'),
-      request(second.origin, '/availability/' + elsewhere.id + '/bookings', first.token, adjacent, 'traveler-race-second'),
+    const acrossReviews = await Promise.all([
+      prepare(first, path, adjacent, 'traveler-race-first'),
+      prepare({ origin: second.origin, token: first.token }, '/availability/' + elsewhere.id + '/bookings', adjacent, 'traveler-race-second'),
     ]);
-    assert.deepEqual(acrossDestinations.map((result) => result.status).sort(), [201, 409]);
+    const acrossDestinations = await Promise.all([first.origin, second.origin].map((origin, index) =>
+      request(origin, '/booking-reviews/' + acrossReviews[index].id + '/confirm', first.token, confirmation)));
+    assert.deepEqual(acrossDestinations.map((result) => result.status).sort(), [200, 409]);
     const losingRequest = acrossDestinations.find((response) => response.status === 409);
     assert.equal((await losingRequest?.json()).code, 'traveler_booking_conflict');
   } finally {

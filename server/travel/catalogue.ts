@@ -6,6 +6,7 @@ import { isDateOnly, type House, type RoomAttributes, type TravelHouse } from '.
 
 export type Resident = Omit<RoomAttributes, 'hasBalcony'> & {
   memberKey: string;
+  memberId?: string;
   roomId: string;
   leaseId: string;
   houseId: string;
@@ -72,15 +73,18 @@ export function createCatalogue(snapshot: OrganizerSnapshot, approvals: Approved
   }
 
   const residents = new Map<string, Resident>();
+  const memberIds = new Set<string>();
   const rooms = new Set<string>();
   for (const resident of snapshot.residents) {
     if (!resident.memberKey || !resident.roomId || !resident.leaseId || !resident.roomLabel ||
         !houses.has(resident.houseId) || !isDateOnly(resident.startDate) || !isDateOnly(resident.checkoutDate) ||
         resident.startDate >= resident.checkoutDate || !resident.category ||
-        residents.has(resident.memberKey) || rooms.has(resident.roomId)) {
+        residents.has(resident.memberKey) || rooms.has(resident.roomId) ||
+        (resident.memberId !== undefined && (!resident.memberId || memberIds.has(resident.memberId)))) {
       throw new Error('Invalid or ambiguous organizer lease assignment.');
     }
     residents.set(resident.memberKey, resident);
+    if (resident.memberId) memberIds.add(resident.memberId);
     rooms.add(resident.roomId);
   }
   if (!residents.has('demo-brussels') || !residents.has('demo-paris')) {

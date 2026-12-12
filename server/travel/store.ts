@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 
 import {
-  addDays, localDate, MAX_STAY_NIGHTS, MIN_STAY_NIGHTS, nightsBetween, validateRange,
+  addDays, demoDisplayNames, localDate, MAX_STAY_NIGHTS, MIN_STAY_NIGHTS, nightsBetween, validateRange,
   type AvailabilityDetail, type AvailabilityLimits, type Booking, type Conflict, type DateRange, type DemoPersona,
   type Marketplace, type MyResidence, type MyRoom, type PublishAvailability, type RoomAttributes, type TravelStay,
 } from '../../src/features/travel/model.ts';
@@ -11,7 +11,7 @@ import { cancellationTimes, cancellationWindowHours, checkInInstant, clippedRang
 import type { Catalogue, Resident } from './catalogue.ts';
 import {
   accessRestriction, arrivalReportHours, checkoutPhotoHours, defaultCheckout, depositAmounts, hostPhotoHours,
-  isCurrentAcceptance, lateFeeCentsPerStartedHour, loadTerms, quoteDeposit, reviewHoldMs,
+  isCurrentAcceptance, lateFeeCentsPerStartedHour, loadTerms, quoteDeposit, reviewExpiryMs,
   type DepositAmounts,
 } from './scenario2-policy.ts';
 import type {
@@ -69,10 +69,12 @@ type ReviewRow = {
 type HostAcceptance = { id: string; member_key: string; version: string; checksum: string; accepted_at: string };
 
 const defaultPersona: DemoPersona = 'demo-brussels';
-const demoPersonas: DemoPersona[] = [defaultPersona, 'demo-paris', 'demo-london'];
+const demoPersonas: DemoPersona[] = [defaultPersona, 'demo-paris', 'demo-milan-neighbour', 'demo-london'];
 const unavailableRoom = 'You need an eligible room on an active lease to publish availability.';
 
 function displayName(member: string) {
+  const alias = Object.hasOwn(demoDisplayNames, member) && demoDisplayNames[member as keyof typeof demoDisplayNames];
+  if (alias) return alias;
   const place = member.slice('demo-'.length).replaceAll('-', ' ');
   return 'Demo resident · ' + (place[0]?.toUpperCase() ?? '') + place.slice(1);
 }
@@ -131,6 +133,8 @@ export class TravelStore {
       if (migration.changes === 1) this.db.exec(readFileSync('server/travel/sprint2.sql', 'utf8'));
       const scenario = this.db.prepare("INSERT OR IGNORE INTO travel_setup VALUES ('scenario2-v1')").run();
       if (scenario.changes === 1) this.db.exec(readFileSync('server/travel/scenario2.sql', 'utf8'));
+      const quotes = this.db.prepare("INSERT OR IGNORE INTO travel_setup VALUES ('p0-concurrent-reviews-v1')").run();
+      if (quotes.changes === 1) this.db.exec('DROP TRIGGER IF EXISTS travel_pending_review_guard');
       this.db.prepare('INSERT OR IGNORE INTO travel_terms_versions VALUES (?, ?, ?, ?, ?, ?)')
         .run(this.terms.version, this.terms.checksum, this.terms.text, this.terms.source, this.terms.status, this.terms.effectiveDate);
       const saved = this.db.prepare('SELECT checksum, content, source, status, effective_date FROM travel_terms_versions WHERE version=?')
@@ -190,6 +194,13 @@ export class TravelStore {
       throw new TravelError(400, 'invalid_persona', 'Choose an enabled synthetic demo account.');
     }
     return { ...this.issueSession(persona), persona };
+  }
+
+  demoProfiles() {
+    return (Object.keys(demoDisplayNames) as (keyof typeof demoDisplayNames)[]).flatMap((persona) => {
+      const assignment = this.eligibility(persona);
+      return assignment ? [{ persona, house: assignment.house.name, city: assignment.house.city }] : [];
+    });
   }
 
   resolveSession(token: string) {
@@ -269,7 +280,7 @@ export class TravelStore {
       if (!viewer || accessRestriction(memberKey) || accessRestriction(row.member_key)) continue;
       const eligibility = this.eligibility(row.member_key);
       if (eligibility && row.checkout_date > eligibility.today && row.checkout_date <= eligibility.resident.checkoutDate &&
-          remainingRanges(stay, [...this.roomBlocks(row.room_id, stay), ...this.heldRanges(row.room_id, stay)], eligibility.today).length) {
+          remainingRanges(stay, this.roomBlocks(row.room_id, stay), eligibility.today).length) {
         result.offers.push(stay);
       }
     }
@@ -297,13 +308,6 @@ export class TravelStore {
       'UNION ALL SELECT start_date, checkout_date FROM travel_bookings ' +
       'WHERE room_id=? AND start_date<? AND checkout_date>? AND cancelled_at IS NULL',
     ).all(room, range.checkoutDate, range.startDate, room, range.checkoutDate, range.startDate) as DateRange[];
-  }
-
-  private heldRanges(room: string, range: DateRange, at = this.now().toISOString()) {
-    return this.db.prepare(
-      'SELECT start_date AS startDate, checkout_date AS checkoutDate FROM travel_booking_reviews ' +
-      "WHERE room_id=? AND start_date<? AND checkout_date>? AND funding_status<>'funded' AND expires_at>?",
-    ).all(room, range.checkoutDate, range.startDate, at) as DateRange[];
   }
 
   private bookingView(member: string, booking: BookingRow, listing: AvailabilityRow, now = this.now()): Booking {
@@ -338,9 +342,8 @@ export class TravelStore {
     const participant = bookings.some((booking) => booking.traveler_key === member);
     const bookedDates = clippedRanges(stay, this.roomBlocks(row.room_id, stay));
     const hostAcceptance = this.hostAcceptance(row.id);
-    const holds = this.heldRanges(row.room_id, stay, now.toISOString());
     const remainingDates = row.withdrawn_at || !eligibleHost || accessRestriction(row.member_key) ||
-      row.checkout_date > eligibleHost.resident.checkoutDate ? [] : remainingRanges(stay, [...bookedDates, ...holds], today);
+      row.checkout_date > eligibleHost.resident.checkoutDate ? [] : remainingRanges(stay, bookedDates, today);
     if (!owner && !participant && (accessRestriction(member) || !this.eligibility(member) || !remainingDates.length)) {
       throw new TravelError(404, 'availability_not_found', 'This availability is unavailable.');
     }
@@ -352,7 +355,6 @@ export class TravelStore {
       if (row.withdrawn_at) withdrawalBlockedReason = 'withdrawn';
       else if (closed) withdrawalBlockedReason = 'closed';
       else if (bookedDates.some((range) => range.checkoutDate > today)) withdrawalBlockedReason = 'confirmed_booking';
-      else if (holds.length) withdrawalBlockedReason = 'pending_review';
     }
     if (owner && !withdrawalBlockedReason) actions.push('withdraw');
     if (owner && !row.withdrawn_at && !closed && !hostAcceptance && eligibleHost && !accessRestriction(member)) actions.push('accept_hosting_terms');
@@ -361,7 +363,7 @@ export class TravelStore {
     return {
       stay, publicationStatus: row.withdrawn_at ? 'withdrawn' : 'published',
       status: row.withdrawn_at ? 'cancelled' : closed ? (bookedDates.length ? 'completed' : 'expired')
-        : remainingDates.length || holds.length ? 'available' : bookedDates.length ? 'booked' : 'expired',
+        : remainingDates.length ? 'available' : bookedDates.length ? 'booked' : 'expired',
       roomLabel: owner ? this.catalogue.residents.get(member)?.roomLabel ?? null : null,
       bookingStatus: !bookedDates.length ? 'unbooked'
         : remainingRanges(stay, bookedDates, stay.startDate).length ? 'partially_booked' : 'fully_booked',
@@ -448,7 +450,7 @@ export class TravelStore {
     });
   }
 
-  private validateBooking(member: string, id: string, range: DateRange, now: Date, currentReview = '') {
+  private validateBooking(member: string, id: string, range: DateRange) {
     const traveler = this.eligibility(member);
     if (!traveler) throw new TravelError(403, 'ineligible', 'You need an active lease to book a stay.');
     this.requireTravelAccess(member);
@@ -472,21 +474,13 @@ export class TravelStore {
       throw new TravelError(422, 'traveler_lease_coverage', 'Choose dates within your lease.');
     }
     if (this.roomBlocks(listing.room_id, range).length) {
-      throw new TravelError(409, 'room_booking_conflict', 'That room is already booked for some of these dates.');
+      throw new TravelError(409, 'room_booking_conflict', 'These dates were just booked. Go back and choose other dates.');
     }
     const travelerBooking = this.db.prepare(
       'SELECT 1 FROM travel_bookings WHERE traveler_key=? AND cancelled_at IS NULL AND start_date<? AND checkout_date>?',
     ).get(member, range.checkoutDate, range.startDate);
     if (travelerBooking) {
       throw new TravelError(409, 'traveler_booking_conflict', 'You already have a booking during these dates.');
-    }
-    const hold = this.db.prepare(
-      "SELECT room_id FROM travel_booking_reviews WHERE id<>? AND funding_status<>'funded' AND expires_at>? " +
-      'AND (room_id=? OR traveler_key=?) AND start_date<? AND checkout_date>?',
-    ).get(currentReview, now.toISOString(), listing.room_id, member, range.checkoutDate, range.startDate);
-    if (hold) {
-      if (hold.room_id === listing.room_id) throw new TravelError(409, 'room_booking_conflict', 'That room is held for a pending review.');
-      throw new TravelError(409, 'traveler_booking_conflict', 'You have a pending booking review during these dates.');
     }
     const hostAcceptance = this.hostAcceptance(id);
     if (!hostAcceptance) throw new TravelError(409, 'host_terms_required', 'The host must accept the current demo terms.');
@@ -527,7 +521,7 @@ export class TravelStore {
         if (previous.request_fingerprint !== fingerprint) throw new TravelError(409, 'request_conflict', 'Start a new review after changing the stay, dates or insurance.', 'Idempotency-Key');
         return { review: this.reviewView(previous, now), created: false };
       }
-      const { listing, house } = this.validateBooking(member, id, range, now);
+      const { listing, house } = this.validateBooking(member, id, range);
       const checkIn = checkInInstant(range.startDate, this.checkInTime, house.timezone);
       const checkout = checkInInstant(range.checkoutDate, this.checkoutTime, house.timezone);
       if (checkIn === null || checkout === null || checkout <= checkIn || checkIn <= now.getTime()) {
@@ -535,7 +529,7 @@ export class TravelStore {
       }
       const times = cancellationTimes(checkIn);
       const reviewId = randomUUID();
-      const expiresAt = new Date(Math.min(checkIn, now.getTime() + reviewHoldMs)).toISOString();
+      const expiresAt = new Date(Math.min(checkIn, now.getTime() + reviewExpiryMs)).toISOString();
       this.db.prepare(
         'INSERT INTO travel_booking_reviews VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       ).run(reviewId, id, member, listing.room_id, range.startDate, range.checkoutDate, now.toISOString(), expiresAt,
@@ -557,12 +551,12 @@ export class TravelStore {
         }
         return { review, booking: this.myBooking(member, id, now) };
       }
-      if (review.status === 'expired') throw new TravelError(409, 'review_expired', 'The hold expired. Start a new booking review.');
+      if (review.status === 'expired') throw new TravelError(409, 'review_expired', 'This review expired. Start a new booking review.');
       this.requireTerms(input.terms);
       if (held.terms_version !== this.terms.version || held.terms_checksum !== this.terms.checksum) {
         throw new TravelError(409, 'terms_superseded', 'Start a new booking review for the current terms.');
       }
-      const { hostAcceptance } = this.validateBooking(member, held.availability_id, rangeOf(held), now, id);
+      const { hostAcceptance } = this.validateBooking(member, held.availability_id, rangeOf(held));
       if (input.simulatedFunding === 'decline') {
         this.db.prepare('INSERT OR IGNORE INTO travel_demo_funding_events VALUES (?, ?, ?)')
           .run(id, 'declined', now.toISOString());

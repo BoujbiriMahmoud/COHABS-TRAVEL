@@ -33,14 +33,14 @@ export function BookingForm({ detail, window, refreshing, onReviewed }: {
   const [error, setError] = useState<TravelApiError | null>(null);
   const submitting = useRef(false);
   const attempt = useRef<{ payload: string; key: string } | null>(null);
-  // The review this form last opened. The server counts its hold as taken nights, so the same request resumes it.
+  // Replay the request when the resident returns with the same dates.
   const [held, setHeld] = useState<{ payload: string; review: BookingReview } | null>(null);
 
   const bounds = bookingBounds(window);
   const range = { startDate, checkoutDate };
   const payload = stay.id + '/' + startDate + '/' + checkoutDate + '/' + insurance;
   const resuming = held?.payload === payload;
-  const problem = startDate && checkoutDate && !resuming ? bookingProblem(range, window) : null;
+  const problem = startDate && checkoutDate ? bookingProblem(range, window) : null;
   const nights = startDate && checkoutDate && !problem ? nightsBetween(startDate, checkoutDate) : 0;
   const period = startDate ? rangeContaining(startDate, window.remaining) : null;
   const longest = startDate ? addDays(startDate, window.maxNights) : '';
@@ -68,10 +68,9 @@ export function BookingForm({ detail, window, refreshing, onReviewed }: {
     setError(null);
     if (attempt.current?.payload !== payload) attempt.current = { payload, key: requestKey() };
     try {
-      // Creates a short review hold, not a booking. Confirmation happens on the review screen.
       let review = await travelApi.book(stay.id, { ...range, insurance }, attempt.current.key);
       if (review.status === 'expired') {
-        // The earlier hold for this request ran out: the resident asked again, so start a new review.
+        // Start a fresh review when the earlier one has expired.
         attempt.current = { payload, key: requestKey() };
         review = await travelApi.book(stay.id, { ...range, insurance }, attempt.current.key);
       }
@@ -136,13 +135,13 @@ export function BookingForm({ detail, window, refreshing, onReviewed }: {
       </Card>
       <AppText variant="small" tone="muted">
         Next you’ll review the deposit, the cancellation policy and the Terms & Conditions. Nothing is booked until you
-        confirm. You can cancel until 48 hours before check-in.
+        confirm. Self-service cancellation closes 48 hours before check-in.
       </AppText>
       {pending ? <LoadingState label="Preparing your booking review" /> : null}
       {refreshing && !pending ? <LoadingState label="Updating availability" /> : null}
       {resuming && held ? (
         <AppText variant="small" tone="muted" testID="booking-held">
-          These dates are held for your booking review until {formatInstant(held.review.expiresAt, stay.house.timezone)}.
+          Your review expires at {formatInstant(held.review.expiresAt, stay.house.timezone)}.
         </AppText>
       ) : null}
       <Button title={resuming ? 'Continue review' : 'Review booking'} onPress={submit} disabled={disabled} testID="booking-submit" />

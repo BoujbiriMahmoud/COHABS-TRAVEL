@@ -11,13 +11,15 @@ All paths start with `/api/travel` and use the existing bearer token. Responses 
 | GET `/terms` | — | `TermsDocument` includes the complete text, version, SHA-256, source, draft status, null effective date and the separate server-enforced `demoPolicy`. |
 | POST `/availability` | Existing dates and `hostingConfirmed`, plus `terms: { accepted, version, checksum }` and `Idempotency-Key` | 201 `TravelStay`, or 200 on exact replay. Hosting confirmation and terms acceptance are separate actions. |
 | POST `/availability/:id/hosting-terms` | `{ accepted, version, checksum }` | 200 `AvailabilityDetail`. The owner may explicitly accept current terms for an existing publication. |
-| POST `/availability/:id/bookings` | `{ startDate, checkoutDate, insurance? }` and `Idempotency-Key` | 201 `BookingReview`, or 200 on exact replay. A pending review holds the room and traveler until the returned `expiresAt` (up to 10 minutes). |
+| POST `/availability/:id/bookings` | `{ startDate, checkoutDate, insurance? }` and `Idempotency-Key` | 201 `BookingReview`, or 200 on exact replay. A quote expires at the returned `expiresAt` (up to 10 minutes). Multiple travelers can review the same dates. |
 | GET `/booking-reviews/:id` | — | `BookingReview` for the traveler who opened it. |
 | POST `/booking-reviews/:id/confirm` | `{ terms: { accepted, version, checksum }, simulatedFunding: 'succeed' \| 'decline' }` | 200 `ReviewConfirmation`. `booking` contains the confirmed booking only after funding succeeds. It is null on a simulated decline. The same confirmation can be replayed. |
 | POST `/bookings/:id/cancel` | `{}` | Existing participant cancellation. Before the cutoff, the simulated deposit is refunded and the dates are released. |
 | GET `/bookings/:id/settlement` | — | `DemoSettlement` or null. Available to participants. |
 
-Use the full terms and the `demoOnly` marker beside an explicit, unchecked acceptance control. Rejecting or funding unsuccessfully preserves the pending hold only until `expiresAt`. Never show review creation as confirmation. Existing listings need explicit host acceptance of the current draft. The server attaches both records to the booking at confirmation. Prior Sprint 2 bookings are preserved as legacy.
+Use the full terms and the `demoOnly` marker beside an explicit, unchecked acceptance control. The first valid confirmation reserves the dates in the same transaction that records consent and simulated funding. A conflicting confirmation receives HTTP 409 and can return to select other dates. Existing listings need explicit host acceptance of the current draft. The server attaches both records to the booking at confirmation. Prior Sprint 2 bookings are preserved as legacy. See the [P0 booking decision](decisions/0007-p0-booking-confirmation.md).
+
+On the synthetic demo server, `GET /demo/profiles` returns the three demo selectors and their assigned house and city. `POST /demo/session` issues an independent session for the selected profile. Organizer member, lease and room identifiers stay server-side.
 
 Codes include `terms_required`, `terms_superseded`, `host_terms_required`, `funding_required`, `review_expired`, `review_not_found`, `room_booking_conflict`, `traveler_booking_conflict` and `request_conflict`. Synthetic restrictions return `synthetic_arrears`, `synthetic_damage_balance` or `synthetic_suspension`. Any failure at review or confirmation leaves existing bookings and balances intact.
 

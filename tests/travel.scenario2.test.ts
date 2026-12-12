@@ -89,21 +89,75 @@ test('terms are exact and booking is gated by roles, both acceptances and mock f
   assert(acceptances[0].original_acceptance_id);
 });
 
-test('unfunded holds expire at the deadline and make the room bookable again', async (t) => {
+test('independent reviews can coexist and expire at their deadlines', async (t) => {
   let now = new Date('2027-01-07T12:00:00Z');
   const service = await testService(':memory:', () => now);
   t.after(service.stop);
   const as = (member: string) => connect(service.origin, service.store.issueSession(member).token);
   const listing = await as('demo-brussels')('/availability', 201, publication, 'publish-expiry');
   const path = '/availability/' + listing.id + '/bookings';
-  const first = await as('demo-paris')(path, 201, dates, 'original-hold');
+  const first = await as('demo-paris')(path, 201, dates, 'original-review');
   now = new Date('2027-01-07T12:09:59.999Z');
-  await as('demo-london')(path, 409, dates, 'contended-hold', 'room_booking_conflict');
+  const next = await as('demo-london')(path, 201, dates, 'second-review');
   now = new Date(first.expiresAt);
   await as('demo-paris')('/booking-reviews/' + first.id + '/confirm', 409, confirmation, undefined, 'review_expired');
-  const next = await as('demo-london')(path, 201, dates, 'contended-hold');
   assert.notEqual(next.id, first.id);
   assert.deepEqual(await as('demo-brussels')('/bookings', 200), []);
+  await as('demo-london')('/booking-reviews/' + next.id + '/confirm', 200, confirmation);
+});
+
+test('Paul, Broke and Alex share a marketplace and keep independent incoming and outgoing stays', async (t) => {
+  const service = await testService();
+  t.after(service.stop);
+  const profiles = [
+    ['demo-brussels', 'Paul Publisher', 'test-house-0', 'Room 1'],
+    ['demo-paris', 'Broke Booker', 'test-house-1', 'Room 2'],
+    ['demo-milan-neighbour', 'Alex Allrounder', 'test-house-9', 'Room 10'],
+  ] as const;
+  const enrolled = await Promise.all(profiles.map(async ([persona, name, houseId, room]) => {
+    const open = connect(service.origin, '');
+    const session = await open('/demo/session', 201, { persona });
+    const api = connect(service.origin, session.token);
+    const me = await api('/me', 200);
+    assert.equal(me.displayName, name);
+    assert.equal(me.assignment.house.houseId, houseId);
+    assert.equal(me.assignment.room.label, room);
+    return { api, token: session.token };
+  }));
+  assert.equal(new Set(enrolled.map(({ token }) => token)).size, 3);
+  const [paul, broke, alex] = enrolled.map(({ api }) => api);
+  const paulStay = await paul('/availability', 201, publication, 'paul-publication');
+  const alexStay = await alex('/availability', 201, publication, 'alex-publication');
+  for (const [viewer, listing] of [[broke, paulStay], [alex, paulStay], [broke, alexStay], [paul, alexStay]] as const) {
+    const marketplace = await viewer('/availability', 200);
+    assert(marketplace.offers.some((offer: { id: string }) => offer.id === listing.id));
+  }
+  assert(!(await paul('/availability', 200)).offers.some((offer: { id: string }) => offer.id === paulStay.id));
+  await broke('/availability/' + paulStay.id + '/withdraw', 404, {}, undefined, 'availability_not_found');
+  await broke('/availability', 400, { ...publication, memberId: 'demo-brussels' }, 'forged-owner', 'invalid_fields');
+  await paul('/availability/' + paulStay.id + '/bookings', 409, dates, 'self-book', 'own_room');
+
+  const incoming = await broke('/availability/' + alexStay.id + '/bookings', 201, dates, 'broke-review');
+  const outgoing = await alex('/availability/' + paulStay.id + '/bookings', 201, dates, 'alex-review');
+  const paths = [incoming, outgoing].map(({ id }) => '/booking-reviews/' + id + '/confirm');
+  const [alexIncoming, alexOutgoing] = await Promise.all([
+    broke(paths[0], 200, confirmation), alex(paths[1], 200, confirmation),
+  ]);
+  assert.equal((await broke(paths[0], 200, confirmation)).booking.id, alexIncoming.booking.id);
+  const both = await alex('/bookings', 200);
+  assert.deepEqual(both.map((booking: { role: string }) => booking.role).sort(), ['host', 'traveler']);
+  const privatePath = '/bookings/' + alexIncoming.booking.id;
+  await paul(privatePath, 404, undefined, undefined, 'booking_not_found');
+  await paul(privatePath + '/cancel', 404, {}, undefined, 'booking_not_found');
+  const outgoingPath = '/bookings/' + alexOutgoing.booking.id;
+  await broke(outgoingPath, 404, undefined, undefined, 'booking_not_found');
+  assert.equal((await paul('/availability/' + paulStay.id, 200)).bookingStatus, 'fully_booked');
+  assert(!(await broke('/availability', 200)).offers.some((offer: { id: string }) => offer.id === paulStay.id));
+  assert.equal((await alex(outgoingPath + '/cancel', 200, {})).status, 'cancelled');
+  assert.equal((await paul('/availability/' + paulStay.id, 200)).bookingStatus, 'unbooked');
+  assert((await broke('/availability', 200)).offers.some((offer: { id: string }) => offer.id === paulStay.id));
+  assert.equal((await alex(outgoingPath + '/settlement', 200)).status, 'refunded');
+  assert.equal(service.store.db.prepare('SELECT COUNT(*) AS count FROM travel_bookings').get()?.count, 2);
 });
 
 test('stay evidence, simulated access, inspection settlement and credits follow the approved timing', async (t) => {

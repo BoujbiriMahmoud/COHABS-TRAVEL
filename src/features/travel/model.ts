@@ -47,8 +47,14 @@ export type Marketplace = { offers: TravelStay[]; mine: TravelStay[] };
 export type PublishAvailability = DateRange & { hostingConfirmed: boolean };
 export type Problem = { code: string; message: string; field?: keyof PublishAvailability | 'Idempotency-Key' };
 
-export type DemoPersona = 'demo-brussels' | 'demo-paris' | 'demo-london';
+export const demoDisplayNames = {
+  'demo-brussels': 'Paul Publisher',
+  'demo-paris': 'Broke Booker',
+  'demo-milan-neighbour': 'Alex Allrounder',
+} as const;
+export type DemoPersona = keyof typeof demoDisplayNames | 'demo-london';
 export type DemoSession = { token: string; mode: 'synthetic-demo'; persona: DemoPersona };
+export type DemoProfile = { persona: DemoPersona; house: string; city: string };
 export type MyResidence = { displayName: string; assignment: MyRoom };
 export type BookingStatus = 'confirmed' | 'cancelled' | 'completed';
 export type AvailabilityStatus = 'available' | 'booked' | 'cancelled' | 'completed' | 'expired';

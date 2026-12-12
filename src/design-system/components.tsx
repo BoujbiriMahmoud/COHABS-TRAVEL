@@ -4,6 +4,7 @@ import {
   ActivityIndicator,
   Platform,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -35,16 +36,20 @@ export function AppText({ variant = 'body', tone = 'ink', style, ...props }: App
   return <Text {...props} style={[theme.type[variant], { color }, style]} />;
 }
 
-export function Screen({ children, testID, scroll = true, contentStyle }: {
+export function Screen({ children, testID, scroll = true, contentStyle, onRefresh, refreshing = false }: {
   children: ReactNode;
   testID?: string;
   scroll?: boolean;
   contentStyle?: StyleProp<ViewStyle>;
+  onRefresh?: () => void;
+  refreshing?: boolean;
 }) {
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen} testID={testID}>
       {scroll ? (
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, contentStyle]}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, contentStyle]}
+          refreshControl={onRefresh && Platform.OS !== 'web'
+            ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} /> : undefined}>
           {children}
         </ScrollView>
       ) : <View style={[styles.content, styles.fill, contentStyle]}>{children}</View>}

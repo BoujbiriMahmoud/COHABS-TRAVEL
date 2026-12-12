@@ -80,7 +80,8 @@ function ReviewContent({ review, terms, refreshing, reload, onBack, onOpenTerms,
 
   const termsChanged = review.termsVersion !== terms.version || review.termsChecksum !== terms.checksum;
   const open = review.status === 'pending_confirmation';
-  const canConfirm = open && accepted && !termsChanged && !pending && !refreshing;
+  const datesTaken = error?.code === 'room_booking_conflict' || error?.code === 'traveler_booking_conflict';
+  const canConfirm = open && accepted && !termsChanged && !datesTaken && !pending && !refreshing;
   const cutoffHours = terms.demoPolicy.cancelMoreThanHoursBeforeCheckIn;
   const deadline = new Date(Date.parse(review.checkInAt) - cutoffHours * 3_600_000).toISOString();
 
@@ -106,7 +107,8 @@ function ReviewContent({ review, terms, refreshing, reload, onBack, onOpenTerms,
         ? failure : new TravelApiError({ code: 'server_error', message: 'Travel is unavailable. Try again.' });
       setError(problem);
       if (problem.code === 'terms_superseded') setAccepted(false);
-      if (['terms_superseded', 'review_expired', 'room_booking_conflict', 'traveler_booking_conflict', 'host_terms_required'].includes(problem.code)) {
+      if (['room_booking_conflict', 'traveler_booking_conflict'].includes(problem.code)) refreshTravelData();
+      if (['terms_superseded', 'review_expired', 'host_terms_required'].includes(problem.code)) {
         reload();
       }
     } finally {
@@ -151,8 +153,8 @@ function ReviewContent({ review, terms, refreshing, reload, onBack, onOpenTerms,
         <SectionHeading title="Cancellation policy" />
         <Card>
           <AppText testID="review-cancellation">
-            Cancel until {formatInstant(deadline, house.timezone)} ({cutoffHours} hours before check-in) for a full refund of the
-            simulated deposit. After that, this demo doesn’t allow cancellation.
+            Cancel before {formatInstant(deadline, house.timezone)} ({cutoffHours} hours before check-in) for a full refund of the
+            simulated deposit.
           </AppText>
           <AppText variant="small" tone="muted">
             Late checkout costs {formatMoney(terms.demoPolicy.lateCheckoutFeeCentsPerStartedHour)} per started hour, deducted from the security hold.
@@ -162,7 +164,7 @@ function ReviewContent({ review, terms, refreshing, reload, onBack, onOpenTerms,
 
       {review.status === 'expired' ? (
         <Card tone="soft" testID="review-expired">
-          <AppText variant="subtitle">This hold expired</AppText>
+          <AppText variant="subtitle">This review expired</AppText>
           <AppText tone="muted">Nothing was booked or charged. Choose your dates again to start a new review.</AppText>
           <Button title="Back to stay" onPress={onBack} />
         </Card>
@@ -178,8 +180,8 @@ function ReviewContent({ review, terms, refreshing, reload, onBack, onOpenTerms,
         <>
           <Card testID="review-hold">
             <AppText>
-              The room is held for you until {formatInstant(review.expiresAt, house.timezone)}. Nothing is booked until you confirm and the
-              simulated deposit succeeds.
+              Review by {formatInstant(review.expiresAt, house.timezone)}. The first resident to confirm with an approved simulated
+              deposit secures the dates.
             </AppText>
           </Card>
           <View style={styles.demo} testID="funding-choice">
@@ -205,13 +207,14 @@ function ReviewContent({ review, terms, refreshing, reload, onBack, onOpenTerms,
             <Card testID="review-declined">
               <AppText accessibilityRole="alert" accessibilityLiveRegion="polite">
                 The simulated deposit was declined. Your booking isn’t confirmed and nothing was charged. You can try again until
-                the hold expires.
+                the review expires.
               </AppText>
             </Card>
           ) : null}
           {error ? (
             <Card>
               <AppText accessibilityRole="alert" accessibilityLiveRegion="polite" testID="review-error">{error.message}</AppText>
+              {datesTaken ? <Button title="Choose other dates" onPress={onBack} /> : null}
             </Card>
           ) : null}
           {pending ? <LoadingState label="Confirming your booking" /> : null}

@@ -8,7 +8,7 @@ Follow AGENTS.md as the shared source of development instructions.
 
 Read the relevant knowledge index, functional requirements and latest handoff before implementation.
 
-Claude owns the frontend, UI/UX and mobile testing. Codex owns the API, data, infrastructure and security. Use the [shared environment](docs/environment.md) and [Sprint 2 Travel contract](docs/sprint-2-travel.md) on `feat/travel-sprint2` from approved baseline `fe59a08`. Bring backend and API contract changes to Codex through the shared handoff before editing.
+Claude owns the frontend, UI/UX and mobile testing. Codex owns the API, data, infrastructure and security. Use the [shared environment](docs/environment.md) and [Scenario 2 contract](docs/scenario-2-travel.md). Start new work from remote `dev` after the P0 integration PR lands. Coordinate backend contract changes with Codex in the [P0 handoff](docs/handoffs/p0-stabilization.md) before editing.
 
 Coordinate with Codex through GitHub tasks and handoffs.
 

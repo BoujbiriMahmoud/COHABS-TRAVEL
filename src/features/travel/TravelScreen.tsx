@@ -61,7 +61,7 @@ export function TravelScreen({ published, initialView, onBack, onPublish, onOpen
   const data = state.status === 'ready' && state.data.view === view ? state.data : null;
 
   return (
-    <Screen testID="travel-screen">
+    <Screen testID="travel-screen" onRefresh={retry} refreshing={state.status === 'ready' && state.refreshing}>
       <AppHeader title="Travel" onBack={onBack} backLabel="Back to Community" action={
         <Pressable accessibilityRole="button" accessibilityLabel="Publish availability" testID="travel-publish-action"
           onPress={onPublish} onFocus={() => setPlusFocused(true)} onBlur={() => setPlusFocused(false)}

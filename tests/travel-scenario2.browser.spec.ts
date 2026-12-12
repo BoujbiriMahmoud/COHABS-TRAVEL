@@ -9,7 +9,9 @@ type Service = Awaited<ReturnType<typeof testService>>;
 type Persona = 'demo-brussels' | 'demo-paris' | 'demo-london';
 type Override = (route: Route, url: URL) => Promise<boolean>;
 
-const city: Record<Persona, string> = { 'demo-brussels': 'Brussels', 'demo-paris': 'Paris', 'demo-london': 'London' };
+const name: Record<Persona, string> = {
+  'demo-brussels': 'Paul Publisher', 'demo-paris': 'Broke Booker', 'demo-london': 'Demo resident · London',
+};
 
 async function connect(page: Page, service: Service, override?: Override) {
   const errors: string[] = [];
@@ -46,7 +48,7 @@ async function capture(page: Page, info: TestInfo, file: string) {
 async function switchAccount(page: Page, persona: Persona) {
   await page.goto('/you');
   await page.getByTestId('demo-account-' + persona).click();
-  await expect(page.getByTestId('you-resident-name')).toHaveText('Demo resident · ' + city[persona]);
+  await expect(page.getByTestId('you-resident-name')).toHaveText(name[persona]);
 }
 
 /** After the server clock jumps past the 12-hour demo session, the app asks for an explicit account. */

@@ -6,7 +6,7 @@ import type { DemoDeposit, TermsAcceptance, TravelTerms } from '../../src/featur
 export const termsVersion = '2026-12-12-hackathon-draft';
 const termsChecksum = '13a966aae84a62d0fcc9732b1e16a2fdd4ca1d2c147496a70275dc768ff49544';
 const termsSource = 'https://docs.google.com/document/d/1yYcMirrXbL6ZZ6Qd0ZiiX5jBTpvOXUHUuO6DT7ytr8k/edit';
-export const reviewHoldMs = 10 * 60 * 1000;
+export const reviewExpiryMs = 10 * 60 * 1000;
 export const defaultCheckout = '10:00';
 export const hostPhotoHours = 24;
 export const arrivalReportHours = 12;

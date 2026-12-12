@@ -1,7 +1,7 @@
 START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY;
 
 WITH candidates AS (
-  SELECT l.id AS lease_id, r.id AS room_id, h.id AS house_id, c.name AS city,
+  SELECT l.id AS lease_id, l.memberId AS member_id, r.id AS room_id, h.id AS house_id, c.name AS city,
     GREATEST(l.startDate, l.moveInDate) AS eligible_from,
     LEAST(l.endDate, COALESCE(l.moveoutDate, l.endDate)) AS lease_checkout,
     r.number AS room_number, r.category, r.surface, r.bathroom, r.hasBalcony,
@@ -30,11 +30,11 @@ SELECT JSON_OBJECT(
   )) FROM houses h JOIN cities c ON c.id=h.cityId),
   'residents', (SELECT JSON_ARRAYAGG(JSON_OBJECT(
     'memberKey', CONCAT('demo-', REPLACE(LOWER(city), ' ', '-'), IF(position=1, '', '-neighbour')),
-    'leaseId', lease_id, 'roomId', room_id, 'houseId', house_id,
+    'memberId', member_id, 'leaseId', lease_id, 'roomId', room_id, 'houseId', house_id,
     'startDate', CAST(eligible_from AS CHAR), 'checkoutDate', CAST(lease_checkout AS CHAR),
     'roomLabel', CONCAT('Room ', room_number), 'category', category,
     'surface', surface, 'bathroom', bathroom, 'hasBalcony', IF(hasBalcony=1, 1, 0)
-  )) FROM candidates WHERE position=1 OR (city='Brussels' AND position=2))
+  )) FROM candidates WHERE position=1 OR (city IN ('Brussels', 'Milan') AND position=2))
 ) AS travel_catalogue;
 
 ROLLBACK;

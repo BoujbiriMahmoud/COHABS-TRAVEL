@@ -54,7 +54,10 @@ export function useTravelQuery<T>(scope: string, load: () => Promise<T>, pollMs 
     const timer = pollMs > 0 ? setInterval(() => {
       if (AppState.currentState === 'active') void read(false);
     }, pollMs) : undefined;
-    return () => { active = false; clearInterval(timer); };
+    const foreground = pollMs > 0 ? AppState.addEventListener('change', (state) => {
+      if (state === 'active') void read(false);
+    }) : undefined;
+    return () => { active = false; clearInterval(timer); foreground?.remove(); };
   }, [identity, key, pollMs]));
 
   let state: QueryState<T> = { status: 'loading' };
