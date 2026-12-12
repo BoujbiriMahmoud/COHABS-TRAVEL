@@ -10,7 +10,7 @@ type Persona = 'demo-brussels' | 'demo-paris' | 'demo-london';
 type Override = (route: Route, url: URL) => Promise<boolean>;
 
 const name: Record<Persona, string> = {
-  'demo-brussels': 'Paul Publisher', 'demo-paris': 'Broke Booker', 'demo-london': 'Demo resident · London',
+  'demo-brussels': 'Paul Publisher', 'demo-paris': 'Broke Booker', 'demo-london': 'Alex Allrounder',
 };
 
 async function connect(page: Page, service: Service, override?: Override) {
@@ -157,7 +157,7 @@ test('reviews the backend deposit and confirms only after explicit acceptance an
     await page.getByTestId('review-confirm').click();
     await expect(page).toHaveURL(/\/community\/booking\//);
     await expect(page.getByTestId('booking-confirmed')).toBeVisible();
-    await expect(page.getByTestId('travel-booking-detail')).toContainText('Hosted by Demo resident · London');
+    await expect(page.getByTestId('travel-booking-detail')).toContainText('Hosted by Alex Allrounder');
     await expect(page.getByTestId('stay-state')).toHaveText('Confirmed · upcoming');
     await expect(page.getByTestId('stay-countdown')).toContainText('Check-in in');
     await expect(page.getByTestId('stay-deposit')).toContainText('€155.00');
