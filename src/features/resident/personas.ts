@@ -4,7 +4,7 @@ import { demoDisplayNames } from '../travel/model';
 const demoRoles = {
   'demo-brussels': 'Publisher',
   'demo-paris': 'Booker',
-  'demo-milan-neighbour': 'Publisher & Booker',
+  'demo-london': 'Publisher & Booker',
 } as const;
 
 export const demoPersonas = (Object.keys(demoRoles) as (keyof typeof demoRoles)[]).map((id) => ({

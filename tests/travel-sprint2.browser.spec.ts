@@ -310,10 +310,10 @@ test('asks for an explicit demo account when the session ends', async ({ page })
     await page.goto('/you');
     await expect(page.getByTestId('session-ended')).toBeVisible();
     await expect(page.getByTestId('session-ended')).toContainText('Choose a demo account');
-    await page.getByTestId('session-ended').getByTestId('demo-account-demo-milan-neighbour').click();
+    await page.getByTestId('session-ended').getByTestId('demo-account-demo-london').click();
     await expect(page.getByTestId('session-ended')).toHaveCount(0);
     await expect(page.getByTestId('you-resident-name')).toHaveText('Alex Allrounder');
-    await expect(page.getByTestId('you-resident-house')).toHaveText('Demo House 10 · Milan');
+    await expect(page.getByTestId('you-resident-house')).toHaveText('Demo House 6 · London');
     expect(errors).toEqual([]);
   } finally {
     await page.close();

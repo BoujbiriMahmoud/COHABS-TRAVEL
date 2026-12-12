@@ -9,7 +9,7 @@ type Service = Awaited<ReturnType<typeof testService>>;
 const profiles = {
   paul: { persona: 'demo-brussels', name: 'Paul Publisher', house: 'Demo House 1' },
   broke: { persona: 'demo-paris', name: 'Broke Booker', house: 'Demo House 2' },
-  alex: { persona: 'demo-milan-neighbour', name: 'Alex Allrounder', house: 'Demo House 10' },
+  alex: { persona: 'demo-london', name: 'Alex Allrounder', house: 'Demo House 6' },
 } as const;
 type Profile = (typeof profiles)[keyof typeof profiles];
 const live = { timeout: 15_000 };
@@ -225,7 +225,7 @@ test('switching profiles closes the previous resident’s Travel screens and pen
 
     // On the same device, switch to Alex from You.
     await broke.page.getByTestId('tab-you').click();
-    await broke.page.getByTestId('demo-account-demo-milan-neighbour').click();
+    await broke.page.getByTestId('demo-account-demo-london').click();
     await expect(broke.page.getByTestId('you-resident-name')).toHaveText('Alex Allrounder');
 
     // Community is back at its root; nothing from Broke's session remains.

@@ -50,9 +50,9 @@ export type Problem = { code: string; message: string; field?: keyof PublishAvai
 export const demoDisplayNames = {
   'demo-brussels': 'Paul Publisher',
   'demo-paris': 'Broke Booker',
-  'demo-milan-neighbour': 'Alex Allrounder',
+  'demo-london': 'Alex Allrounder',
 } as const;
-export type DemoPersona = keyof typeof demoDisplayNames | 'demo-london';
+export type DemoPersona = keyof typeof demoDisplayNames | 'demo-milan-neighbour';
 export type DemoSession = { token: string; mode: 'synthetic-demo'; persona: DemoPersona };
 export type DemoProfile = { persona: DemoPersona; house: string; city: string };
 export type MyResidence = { displayName: string; assignment: MyRoom };

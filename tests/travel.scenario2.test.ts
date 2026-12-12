@@ -112,7 +112,7 @@ test('Paul, Broke and Alex share a marketplace and keep independent incoming and
   const profiles = [
     ['demo-brussels', 'Paul Publisher', 'test-house-0', 'Room 1'],
     ['demo-paris', 'Broke Booker', 'test-house-1', 'Room 2'],
-    ['demo-milan-neighbour', 'Alex Allrounder', 'test-house-9', 'Room 10'],
+    ['demo-london', 'Alex Allrounder', 'test-house-5', 'Room 6'],
   ] as const;
   const enrolled = await Promise.all(profiles.map(async ([persona, name, houseId, room]) => {
     const open = connect(service.origin, '');

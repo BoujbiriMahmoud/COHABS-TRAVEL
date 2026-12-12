@@ -51,14 +51,14 @@ test('jury residents synchronize booking and cancellation with verified photos',
     await selectResident(host, 'demo-brussels', 'Horta 187');
     await selectResident(guest, 'demo-paris', 'Buttes Chaumont 10');
     const api = service.origin + '/api/travel';
-    const session = await request.post(api + '/demo/session', { data: { persona: 'demo-milan-neighbour' } });
+    const session = await request.post(api + '/demo/session', { data: { persona: 'demo-london' } });
     expect(session.status()).toBe(201);
     const { token: thirdToken } = await session.json();
     const headers = { Authorization: 'Bearer ' + thirdToken };
     const thirdResident = await request.get(api + '/me', { headers });
     expect(thirdResident.ok()).toBe(true);
     expect(await thirdResident.json()).toMatchObject({
-      displayName: 'Alex Allrounder', assignment: { house: { name: 'Dateo 5' }, room: { label: 'Room 21' } },
+      displayName: 'Alex Allrounder', assignment: { house: { name: 'West Hampstead 75' }, room: { label: 'Room 22' } },
     });
     async function alexSeesHorta() {
       const response = await request.get(api + '/availability', { headers });
@@ -124,7 +124,7 @@ test('jury residents synchronize booking and cancellation with verified photos',
     await expect(guest.getByTestId('travel-booking')).toHaveCount(1);
     await expect(guest.getByTestId('travel-booking')).toContainText('Confirmed');
     expect([...hostTokens].every((token) => !guestTokens.has(token))).toBe(true);
-    expect(service.store.resolveSession(thirdToken)).toBe('demo-milan-neighbour');
+    expect(service.store.resolveSession(thirdToken)).toBe('demo-london');
     expect(hostTokens.has(thirdToken) || guestTokens.has(thirdToken)).toBe(false);
     expect([...hostTokens].some((token) => service.store.resolveSession(token) === 'demo-brussels')).toBe(true);
     expect([...guestTokens].some((token) => service.store.resolveSession(token) === 'demo-paris')).toBe(true);
