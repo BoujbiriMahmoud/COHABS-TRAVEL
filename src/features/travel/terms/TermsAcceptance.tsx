@@ -38,7 +38,8 @@ export function Checkbox({ checked, onChange, label, testID, disabled = false }:
 }) {
   const [focused, setFocused] = useState(false);
   return (
-    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked, disabled }} disabled={disabled}
+    // ARIA props: React Native Web drops accessibilityState for checkboxes, which hid the checked state on the web.
+    <Pressable role="checkbox" aria-checked={checked} aria-disabled={disabled} disabled={disabled}
       accessibilityLabel={label} testID={testID}
       onPress={() => onChange(!checked)} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
       style={[styles.target, disabled && styles.disabled]}>
