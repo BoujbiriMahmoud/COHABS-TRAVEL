@@ -97,7 +97,7 @@ test('keeps one resident across tabs, publishes, books as another persona and sh
     await page.getByTestId('travel-submit').click();
     await expect(page.getByTestId('travel-published')).toBeVisible();
 
-    await page.getByTestId('travel-stay').filter({ hasText: 'Demo House 1' }).click();
+    await page.getByTestId('travel-stay').filter({ has: page.getByText('Demo House 1', { exact: true }) }).click();
     await expect(page).toHaveURL(/\/community\/stay\//);
     const detail = page.getByTestId('travel-stay-detail');
     await expect(detail).toContainText('Your room · Room 1');
@@ -117,7 +117,7 @@ test('keeps one resident across tabs, publishes, books as another persona and sh
     await expect(page.getByTestId('feed-screen')).toContainText('Demo House 2 · Paris');
 
     await openTravel(page, 'Available stays');
-    const offer = page.getByTestId('travel-stay').filter({ hasText: 'Demo House 1' });
+    const offer = page.getByTestId('travel-stay').filter({ has: page.getByText('Demo House 1', { exact: true }) });
     await expect(offer).toHaveCount(1);
     await expect(page.getByTestId('travel-stay').filter({ hasText: 'Demo House 2' })).toHaveCount(0);
     await offer.click();
@@ -154,7 +154,7 @@ test('keeps one resident across tabs, publishes, books as another persona and sh
     // Back as the host: the published stay shows the booking from the API.
     await switchAccount(page, 'demo-brussels', 'Paul Publisher');
     await openTravel(page, 'My availability');
-    const mine = page.getByTestId('travel-stay').filter({ hasText: 'Demo House 1' });
+    const mine = page.getByTestId('travel-stay').filter({ has: page.getByText('Demo House 1', { exact: true }) });
     await expect(mine).toContainText('Partly booked');
     await mine.click();
     await expect(page.getByTestId('stay-booking')).toContainText('Broke Booker is staying in your room');
@@ -267,7 +267,7 @@ test('keeps chosen dates after a booking conflict, blocks repeated taps and refr
     await page.goto('/community/stay/' + listing.id);
     await chooseDates(page, 'booking', '2026-12-26', '2026-12-28');
     await page.getByTestId('booking-submit').click();
-    await expect(page.getByTestId('booking-error')).toContainText('already booked');
+    await expect(page.getByTestId('booking-error')).toContainText('choose other dates');
     await expect(page.getByTestId('booking-check-in-field')).toContainText('26 December 2026');
     await expect(page.getByTestId('booking-checkout-field')).toContainText('28 December 2026');
     await expect(page.getByTestId('stay-booked-dates')).toContainText('27 Dec – 29 Dec 2026');

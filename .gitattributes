@@ -1,2 +1,2 @@
 # Preserve the exact provider export, including line endings.
-server/travel/terms/*.txt -text
+server/travel/terms/*.txt -text whitespace=cr-at-eol
