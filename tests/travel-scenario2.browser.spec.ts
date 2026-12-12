@@ -57,6 +57,8 @@ async function resumeSession(page: Page, path: string, persona: Persona) {
   await expect(page.getByTestId('session-ended')).toBeVisible();
   await page.getByTestId('session-ended').getByTestId('demo-account-' + persona).click();
   await expect(page.getByTestId('session-ended')).toHaveCount(0);
+  // Open the booking as the new resident after the previous resident's navigation is cleared.
+  await page.goto(path);
 }
 
 async function chooseDates(page: Page, checkIn: string, checkout: string) {
@@ -167,6 +169,7 @@ test('reviews the backend deposit and confirms only after explicit acceptance an
     await capture(page, info, 'scenario2-confirmed.png');
     expect(errors).toEqual([]);
   } finally {
+    await page.close();
     await service.stop();
   }
 });
@@ -205,6 +208,7 @@ test('rejects a stale terms acceptance, resets it and shows that the terms chang
     expect(service.store.myBookings('demo-brussels')).toEqual([]);
     expect(errors).toEqual([]);
   } finally {
+    await page.close();
     await service.stop();
   }
 });
@@ -232,6 +236,7 @@ test('opens a pre-Scenario 2 listing only after the host accepts the hosting con
     await expect(page.getByTestId('booking-form')).toBeVisible();
     expect(errors).toEqual([]);
   } finally {
+    await page.close();
     await service.stop();
   }
 });
@@ -298,6 +303,7 @@ test('follows the confirmed stay through photos, check-in, checkout, inspection 
     await expect(page.getByTestId('travel-credits')).toContainText('free nights');
     expect(errors).toEqual([]);
   } finally {
+    await page.close();
     await service.stop();
   }
 });

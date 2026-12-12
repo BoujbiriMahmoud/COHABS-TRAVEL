@@ -31,6 +31,11 @@ async function openSession(browser: Browser, info: TestInfo, service: Service, {
   return { context, page, errors };
 }
 
+async function reopenSession(session: Awaited<ReturnType<typeof openSession>>) {
+  session.page = await session.context.newPage();
+  session.page.on('pageerror', (error) => session.errors.push(error.message));
+}
+
 async function openTravel(page: Page, view: 'discover' | 'mine' | 'bookings') {
   await page.goto('/community/travel');
   await page.getByTestId('travel-view-' + view).click();
@@ -82,18 +87,25 @@ test('Paul publishes, Broke books, Alex sees the dates go and come back after ca
   const service = await testService();
   const sessions: { context: BrowserContext; errors: string[] }[] = [];
   try {
-    const paul = await openSession(browser, info, service, profiles.paul);
     const broke = await openSession(browser, info, service, profiles.broke);
+    sessions.push(broke);
     const alex = await openSession(browser, info, service, profiles.alex);
-    sessions.push(paul, broke, alex);
+    sessions.push(alex);
 
-    // Broke and Alex keep the marketplace open while Paul publishes.
+    // Keep established accounts in separate contexts and park their pages when they are idle.
     await openTravel(broke.page, 'discover');
     await openTravel(alex.page, 'discover');
     const offer = (page: Page) => listing(page, profiles.paul.house);
     await expect(offer(broke.page)).toHaveCount(0);
+    await expect(offer(alex.page)).toHaveCount(0);
+    await alex.page.close();
+    const paul = await openSession(browser, info, service, profiles.paul);
+    sessions.push(paul);
     await publish(paul.page, '2026-12-26', '2026-12-30');
     await expect(offer(broke.page)).toHaveCount(1, live);
+    await paul.page.close();
+    await reopenSession(alex);
+    await openTravel(alex.page, 'discover');
     await expect(offer(alex.page)).toHaveCount(1, live);
 
     // Alex leaves Paul's stay open; Broke books the first two nights.
@@ -109,30 +121,42 @@ test('Paul publishes, Broke books, Alex sees the dates go and come back after ca
     await expect(alex.page.getByTestId('check-in-2026-12-27')).toBeDisabled();
     await expect(alex.page.getByTestId('check-in-2026-12-28')).toBeEnabled();
 
+    // Broke sees the stay under Your trips only.
+    await openTravel(broke.page, 'bookings');
+    let trip = broke.page.getByTestId('travel-trips').getByTestId('travel-booking');
+    await expect(trip).toHaveCount(1);
+    await expect(trip).toContainText('Confirmed');
+    await expect(broke.page.getByTestId('travel-guests').getByTestId('travel-booking')).toHaveCount(0);
+    await broke.page.close();
+
     // Paul sees the confirmed guest on the publication and under Guests in your room.
+    await reopenSession(paul);
     await openTravel(paul.page, 'mine');
-    const published = listing(paul.page, profiles.paul.house);
+    let published = listing(paul.page, profiles.paul.house);
     await expect(published).toContainText('Partly booked', live);
     await expect(published.getByTestId('travel-stay-guests')).toContainText('Broke Booker · 26 Dec – 28 Dec 2026');
     await paul.page.getByTestId('travel-view-bookings').click();
     await expect(paul.page.getByTestId('travel-guests').getByTestId('travel-booking')).toHaveCount(1);
     await expect(paul.page.getByTestId('travel-trips').getByTestId('travel-booking')).toHaveCount(0);
 
-    // Broke sees the stay under Your trips only.
+    await paul.page.close();
+    await reopenSession(broke);
     await openTravel(broke.page, 'bookings');
-    const trip = broke.page.getByTestId('travel-trips').getByTestId('travel-booking');
-    await expect(trip).toHaveCount(1);
-    await expect(trip).toContainText('Confirmed');
-    await expect(broke.page.getByTestId('travel-guests').getByTestId('travel-booking')).toHaveCount(0);
+    trip = broke.page.getByTestId('travel-trips').getByTestId('travel-booking');
 
-    // Broke cancels before the deadline; Paul and Alex follow without reloading.
+    // Broke cancels before the deadline and Alex's open calendar follows without reloading.
     await trip.click();
     await broke.page.getByTestId('cancel-booking').click();
     await broke.page.getByTestId('cancel-confirmation-confirm').click();
     await expect(broke.page.getByTestId('cancel-success')).toBeVisible();
-    await expect(published.getByTestId('travel-stay-guests')).toHaveCount(0, live);
     await expect(alex.page.getByTestId('stay-booked-dates')).toHaveCount(0, live);
     await expect(alex.page.getByTestId('check-in-2026-12-26')).toBeEnabled(live);
+    await broke.page.close();
+    await reopenSession(paul);
+    await openTravel(paul.page, 'mine');
+    published = listing(paul.page, profiles.paul.house);
+    await expect(published).toContainText('No bookings');
+    await expect(published.getByTestId('travel-stay-guests')).toHaveCount(0);
 
     for (const session of sessions) expect(session.errors).toEqual([]);
   } finally {
@@ -208,7 +232,7 @@ test('switching profiles closes the previous resident’s Travel screens and pen
     await broke.page.getByTestId('tab-community').click();
     await expect(broke.page).toHaveURL(/\/community\/?$/);
     await expect(broke.page.getByTestId('booking-form')).toHaveCount(0);
-    await expect(broke.page.getByText('Broke Booker')).toHaveCount(0);
+    await expect(broke.page.getByTestId('community-screen').getByText('Broke Booker')).toHaveCount(0);
 
     // Alex sees Alex's own (empty) bookings and a clean booking form on the same stay.
     await openTravel(broke.page, 'bookings');

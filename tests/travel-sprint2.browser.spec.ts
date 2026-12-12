@@ -170,6 +170,7 @@ test('keeps one resident across tabs, publishes, books as another persona and sh
     expect(sessions()).toBe(3);
     expect(errors).toEqual([]);
   } finally {
+    await page.close();
     await service.stop();
   }
 });
@@ -237,6 +238,7 @@ test('allows cancellation only before the deadline and never shows success befor
     await expect(page.getByTestId('travel-booking').filter({ hasText: 'Demo House 2' })).toContainText('Cancellation closed');
     expect(errors).toEqual([]);
   } finally {
+    await page.close();
     await service.stop();
   }
 });
@@ -287,6 +289,7 @@ test('keeps chosen dates after a booking conflict, blocks repeated taps and refr
     expect(errors).toEqual([]);
   } finally {
     releaseBooking();
+    await page.close();
     await service.stop();
   }
 });
@@ -313,6 +316,7 @@ test('asks for an explicit demo account when the session ends', async ({ page })
     await expect(page.getByTestId('you-resident-house')).toHaveText('Demo House 10 · Milan');
     expect(errors).toEqual([]);
   } finally {
+    await page.close();
     await service.stop();
   }
 });
@@ -348,6 +352,7 @@ test('states honestly when the Travel service has no Sprint 2 routes', async ({ 
     await expect(page.getByTestId('booking-form')).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally {
+    await page.close();
     await service.stop();
   }
 });

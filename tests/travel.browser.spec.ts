@@ -107,6 +107,7 @@ test('preserves marketplace and date selection and requires explicit terms befor
     ]));
     expect(errors).toEqual([]);
   } finally {
+    await page.close();
     await service.stop();
   }
 });
@@ -122,7 +123,7 @@ test('shares the selected resident across House, You and Travel, and keeps it th
     });
     await page.goto('/you');
     await expect(page.getByTestId('you-residence')).toContainText('Demo House 1');
-    await page.getByText('Paris demo resident', { exact: true }).click();
+    await page.getByTestId('demo-account-demo-paris').click();
     await expect(page.getByTestId('you-residence')).toContainText('Demo House 2');
     await page.reload();
     await expect(page.getByTestId('you-residence')).toContainText('Demo House 2');
@@ -138,5 +139,8 @@ test('shares the selected resident across House, You and Travel, and keeps it th
     await restarted.goto('/you');
     await expect(restarted.getByTestId('session-ended')).toBeVisible();
     expect(enrollments).toBe(2);
-  } finally { await service.stop(); }
+  } finally {
+    await context.close();
+    await service.stop();
+  }
 });

@@ -15,6 +15,7 @@ import {
 } from '../../design-system';
 import { DemoAccountChooser } from '../resident/DemoAccountChooser';
 import { CreditsCard } from '../travel/CreditsCard';
+import { useDemoPersona } from '../travel/api';
 import { residentHouse, residentName, residentPlace, useResident } from '../resident/ResidentContext';
 
 const accountItems = [
@@ -45,6 +46,10 @@ const accountItems = [
 ] as const;
 
 export function YouScreen() {
+  return <ResidentYouScreen key={useDemoPersona() ?? 'initial-resident'} />;
+}
+
+function ResidentYouScreen() {
   const [section, setSection] = useState<{ title: string; detail: string } | null>(null);
   const { state } = useResident();
   const name = residentName(state);

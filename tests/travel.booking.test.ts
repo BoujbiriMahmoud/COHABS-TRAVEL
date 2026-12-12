@@ -197,6 +197,11 @@ test('independent API processes cannot double-book a room or traveler', { timeou
       request(actor.origin, '/booking-reviews/' + reviews[index].id + '/confirm', actor.token, confirmation)));
     assert.deepEqual(results.map((result) => result.status).sort(), [200, 409]);
     assert.equal((await results.find((result) => result.status === 409)?.json()).code, 'room_booking_conflict');
+    const loserIndex = results.findIndex((result) => result.status === 409);
+    const loser = [first, second][loserIndex];
+    const loserReview = await expectStatus(request(loser.origin, '/booking-reviews/' + reviews[loserIndex].id, loser.token), 200);
+    assert.equal(loserReview.fundingStatus, 'unfunded');
+    assert.deepEqual(await expectStatus(request(loser.origin, '/bookings', loser.token), 200), []);
     assert.equal((await expectStatus(request(host.origin, '/bookings', host.token), 200)).length, 1);
     const secondHost = await worker('demo-madrid');
     const elsewhere = await expectStatus(request(secondHost.origin, '/availability', secondHost.token,
