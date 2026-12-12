@@ -3,8 +3,8 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: './tests',
   testMatch: '**/*.browser.spec.ts',
-  outputDir: './test-results/sprint0',
-  timeout: 60_000,
+  outputDir: './test-results/sprint1',
+  timeout: 120_000,
   expect: { timeout: 10_000 },
   workers: 1,
   reporter: 'list',

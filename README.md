@@ -22,7 +22,7 @@ Open [localhost:8081](http://127.0.0.1:8081). The first build downloads the pinn
 
 Use the Expo Go service below for live development with Fast Refresh.
 
-The demo has Feed, House, Community, Messages, and You tabs. Community opens Travel inside its own stack. The Travel landing page is the extension point for a future feature cycle. Screen records and conversations are synthetic. The frontend runs independently of the organizer database.
+The demo has Feed, House, Community, Messages, and You tabs. Community opens the Travel marketplace and its dedicated publishing screen inside the same stack. Screen records and conversations are synthetic. Run the [Sprint 1 Travel API setup](docs/sprint-1-travel.md) to load the organizer’s read-only catalogue and enable publishing.
 
 ## Live development on an iPhone
 
@@ -50,7 +50,7 @@ Saved edits to `app` and `src` sync to the running Metro service for Fast Refres
 
 ## Verify the foundation
 
-From a host with Node.js 22.13 or newer, run `npm ci`, `npm run typecheck`, and `npm run lint`. With the Docker service running, run `npm run test:browser`. The checks use installed Microsoft Edge on Windows and Playwright Chromium on other platforms. Install the latter with `npx playwright install chromium` if needed. Screenshots from the 390 × 844 run land under `test-results/sprint0`.
+From a host with Node.js 22.13 or newer, run `npm ci`, `npm run typecheck`, and `npm run lint`. With the Docker services running, run `npm run test:browser`. The checks use installed Microsoft Edge on Windows and Playwright Chromium on other platforms. Install the latter with `npx playwright install chromium` if needed. Screenshots from the 390 × 844 run land under `test-results/sprint1`.
 
 For a custom host port, set `COHABS_TEST_BASE_URL` to the corresponding localhost URL. Use `npm run export:web` to produce the offline web bundle in `dist`.
 

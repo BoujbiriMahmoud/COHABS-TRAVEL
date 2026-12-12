@@ -4,6 +4,8 @@ services:
   web:
     build: .
     init: true
+    environment:
+      CI: ''
     ports:
       - '127.0.0.1:8081:8081'
     cap_drop:
@@ -21,8 +23,10 @@ services:
         - action: sync
           path: ./app
           target: /workspace/app
+          initial_sync: true
         - action: sync
           path: ./src
           target: /workspace/src
+          initial_sync: true
         - action: rebuild
           path: ./package-lock.json

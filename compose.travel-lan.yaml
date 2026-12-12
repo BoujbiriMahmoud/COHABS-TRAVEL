@@ -1,0 +1,7 @@
+services:
+  travel-api:
+    ports:
+      - target: 8083
+        published: '8083'
+        host_ip: '${COHABS_EXPO_LAN_IP:?Set your Windows Wi-Fi IPv4 address}'
+        protocol: tcp
