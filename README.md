@@ -34,3 +34,6 @@ git switch -c feat/your-feature
 Team workspace: [Google Drive](https://drive.google.com/drive/folders/17hw51DN58uwae6IYTnnAc6mjSzMFBOkc) (access restricted).
 
 This is an independent hackathon prototype, not an official Cohabs production service. No open-source license is granted to this repository until the team agrees on ownership and licensing.
+
+## Shared project knowledge
+Start at [docs/START-HERE.md](docs/START-HERE.md) for the project context, current handoff, indexed Drive sources and technical decisions. Open the cloned `docs` directory as an optional Obsidian vault. Git remains the source of truth for technical documentation.
