@@ -57,7 +57,7 @@ export function TravelScreen({ published, initialView, onBack, onPublish, onOpen
   const view = selection && selection.published === published ? selection.view : fallback;
   const [city, setCity] = useState('');
   const [plusFocused, setPlusFocused] = useState(false);
-  const { state, retry } = useTravelQuery('travel:' + view + ':' + (published ?? ''), () => loadView(view));
+  const { state, retry } = useTravelQuery('travel:' + view + ':' + (published ?? ''), () => loadView(view), 5000);
   const data = state.status === 'ready' && state.data.view === view ? state.data : null;
 
   return (

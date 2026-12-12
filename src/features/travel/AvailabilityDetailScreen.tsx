@@ -40,7 +40,7 @@ export function AvailabilityDetailScreen({ id, onBack, onReviewed, onOpenBooking
   onOpenBooking: (id: string) => void;
   onOpenTerms: () => void;
 }) {
-  const { state, retry } = useTravelQuery('availability:' + id, () => loadStay(id));
+  const { state, retry } = useTravelQuery('availability:' + id, () => loadStay(id), 5000);
   const resident = useResident().state;
 
   if (state.status !== 'ready') {

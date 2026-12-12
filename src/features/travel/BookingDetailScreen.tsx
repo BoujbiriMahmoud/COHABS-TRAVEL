@@ -14,7 +14,7 @@ export function BookingDetailScreen({ id, created, onBack, onOpenStay }: {
   onBack: () => void;
   onOpenStay: (id: string) => void;
 }) {
-  const { state, retry } = useTravelQuery('booking:' + id, () => travelApi.booking(id));
+  const { state, retry } = useTravelQuery('booking:' + id, () => travelApi.booking(id), 5000);
 
   if (state.status !== 'ready') {
     const missing = state.status === 'error' && state.error.code === 'booking_not_found';

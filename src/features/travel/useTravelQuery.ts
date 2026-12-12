@@ -1,5 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 
 import { TravelApiError, useDemoPersona, useTravelDataVersion } from './api';
 
@@ -24,7 +25,7 @@ function asTravelError(error: unknown) {
  * mutation or account switch bumps the shared data version. While a same-account refresh runs, the previous
  * result stays visible with `refreshing: true` so screens can block actions on data that is being replaced.
  */
-export function useTravelQuery<T>(scope: string, load: () => Promise<T>) {
+export function useTravelQuery<T>(scope: string, load: () => Promise<T>, pollMs = 0) {
   const version = useTravelDataVersion();
   const persona = useDemoPersona();
   const [revision, setRevision] = useState(0);
@@ -36,12 +37,25 @@ export function useTravelQuery<T>(scope: string, load: () => Promise<T>) {
 
   useFocusEffect(useCallback(() => {
     let active = true;
-    loader.current().then(
-      (data) => { if (active) setResult({ scope: identity, key, status: 'ready', data }); },
-      (error: unknown) => { if (active) setResult({ scope: identity, key, status: 'error', error: asTravelError(error) }); },
-    );
-    return () => { active = false; };
-  }, [identity, key]));
+    let pending = false;
+    async function read(showError: boolean) {
+      if (pending) return;
+      pending = true;
+      try {
+        const data = await loader.current();
+        if (active) setResult({ scope: identity, key, status: 'ready', data });
+      } catch (error) {
+        if (active && showError) setResult({ scope: identity, key, status: 'error', error: asTravelError(error) });
+      } finally {
+        pending = false;
+      }
+    }
+    void read(true);
+    const timer = pollMs > 0 ? setInterval(() => {
+      if (AppState.currentState === 'active') void read(false);
+    }, pollMs) : undefined;
+    return () => { active = false; clearInterval(timer); };
+  }, [identity, key, pollMs]));
 
   let state: QueryState<T> = { status: 'loading' };
   if (result?.key === key) {
