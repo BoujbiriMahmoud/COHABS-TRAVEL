@@ -10,7 +10,7 @@ export function TermsScreen({ onBack }: { onBack: () => void }) {
   return (
     <Screen testID="terms-screen">
       <AppHeader title="Terms & Conditions" subtitle="Cohabs Travel supplemental terms" onBack={onBack} backLabel="Back" />
-      {state.status === 'loading' ? <LoadingState label="Loading terms" /> : null}
+      {state.status === 'loading' ? <LoadingState label="Loading the terms" /> : null}
       {state.status === 'error' ? (
         <Card>
           <EmptyState icon="document-text-outline" title="Couldn’t load the terms" description={state.error.message}

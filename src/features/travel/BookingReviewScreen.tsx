@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppHeader, AppText, Button, Card, Divider, EmptyState, LoadingState, Screen, SectionHeading, theme } from '../../design-system';
 import { refreshTravelData, TravelApiError, travelApi } from './api';
@@ -182,13 +182,16 @@ function ReviewContent({ review, terms, refreshing, reload, onBack, onOpenTerms,
               simulated deposit succeeds.
             </AppText>
           </Card>
-          <View style={styles.section}>
-            <SectionHeading title="Simulated payment" subtitle="Demo only: choose the outcome of the deposit" />
+          <View style={styles.demo} testID="funding-choice">
+            <AppText variant="label" tone="muted">Demo only · simulated deposit result</AppText>
             <View style={styles.row}>
-              <Button title="Approve deposit" selected={funding === 'succeed'} variant={funding === 'succeed' ? 'primary' : 'secondary'}
-                onPress={() => setFunding('succeed')} disabled={pending} testID="funding-succeed" />
-              <Button title="Decline deposit" selected={funding === 'decline'} variant={funding === 'decline' ? 'primary' : 'secondary'}
-                onPress={() => setFunding('decline')} disabled={pending} testID="funding-decline" />
+              {([['succeed', 'Deposit approved'], ['decline', 'Deposit declined']] as const).map(([value, title]) => (
+                <Pressable key={value} accessibilityRole="button" aria-selected={funding === value} disabled={pending}
+                  aria-disabled={pending} onPress={() => setFunding(value)} testID={'funding-' + value}
+                  style={[styles.pill, funding === value && styles.pillActive]}>
+                  <AppText variant="small" style={funding === value ? styles.pillTextActive : undefined}>{title}</AppText>
+                </Pressable>
+              ))}
             </View>
           </View>
           <DraftBanner terms={terms} />
@@ -212,6 +215,9 @@ function ReviewContent({ review, terms, refreshing, reload, onBack, onOpenTerms,
             </Card>
           ) : null}
           {pending ? <LoadingState label="Confirming your booking" /> : null}
+          <View style={styles.decision}>
+            <Line label="Total deposit" value={formatMoney(deposit.total)} note={review.nights + (review.nights === 1 ? ' night · ' : ' nights · ') + house.name} strong />
+          </View>
           <TermsAcceptance terms={terms} accepted={accepted} onChange={setAccepted} onOpenTerms={onOpenTerms}
             disabled={termsChanged || pending} />
           <Button title="Confirm booking" onPress={confirm} disabled={!canConfirm} testID="review-confirm" />
@@ -227,4 +233,14 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.md },
   flex: { flex: 1, minWidth: 0 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
+  demo: { gap: theme.spacing.sm },
+  pill: {
+    minHeight: theme.layout.touchTarget, justifyContent: 'center', paddingHorizontal: theme.spacing.md,
+    borderRadius: theme.radii.pill, borderWidth: 1, borderColor: theme.colors.line,
+  },
+  pillActive: { backgroundColor: theme.colors.tint, borderColor: theme.colors.tint },
+  pillTextActive: { color: theme.colors.positive, fontWeight: '700' },
+  decision: {
+    paddingTop: theme.spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.line,
+  },
 });
