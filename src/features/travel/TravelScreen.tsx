@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppHeader, AppText, Button, Card, EmptyState, Icon, LoadingState, Screen, SectionHeading, Status, theme } from '../../design-system';
 import { isUnsupported, travelApi } from './api';
 import type { AvailabilityDetail, Booking, Marketplace, TravelStay } from './model';
-import { availabilityStatusLabel, availabilityTone, coverageLabel } from './travel-format';
+import { availabilityStatusLabel, availabilityTone, coverageLabel, formatRange } from './travel-format';
 import { BookingCard, TravelStayCard } from './TravelStayCard';
 import { CreditsCard } from './CreditsCard';
 import { useTravelQuery } from './useTravelQuery';
@@ -97,7 +97,9 @@ export function TravelScreen({ published, initialView, onBack, onPublish, onOpen
       {data?.view === 'mine' ? (
         <MyAvailability details={data.details} legacy={data.legacy} onPublish={onPublish} onOpenStay={onOpenStay} />
       ) : null}
-      {data?.view === 'bookings' ? <MyBookings bookings={data.bookings} onOpenBooking={onOpenBooking} /> : null}
+      {data?.view === 'bookings' ? (
+        <MyBookings bookings={data.bookings} onOpenBooking={onOpenBooking} onBrowse={() => setSelection({ view: 'discover', published })} />
+      ) : null}
     </Screen>
   );
 }
@@ -137,6 +139,24 @@ function Discover({ marketplace, city, onCity, onOpenStay }: {
   );
 }
 
+/** Incoming bookings on a published stay: who is coming and when, from the host's authorized view. */
+function GuestSummary({ detail }: { detail: AvailabilityDetail }) {
+  const guests = detail.bookings.filter((booking) => booking.role === 'host' && booking.status === 'confirmed');
+  if (!guests.length) return null;
+  return (
+    <View style={styles.guests} testID="travel-stay-guests">
+      {guests.map((booking) => (
+        <View key={booking.id} style={styles.guest}>
+          <Icon name="person-outline" size={theme.icon.sm} />
+          <AppText variant="small" style={styles.guestText}>
+            {booking.otherParticipant.displayName} · {formatRange(booking)}
+          </AppText>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function MyAvailability({ details, legacy, onPublish, onOpenStay }: {
   details: AvailabilityDetail[] | null;
   legacy: TravelStay[];
@@ -166,6 +186,7 @@ function MyAvailability({ details, legacy, onPublish, onOpenStay }: {
           tone={availabilityTone(detail.status)} />
         {detail.status !== 'booked' || detail.bookingStatus !== 'fully_booked' ? <Status label={coverageLabel[detail.bookingStatus]} /> : null}
       </View>
+      <GuestSummary detail={detail} />
     </TravelStayCard>
   );
   return (
@@ -182,7 +203,34 @@ function MyAvailability({ details, legacy, onPublish, onOpenStay }: {
   );
 }
 
-function MyBookings({ bookings, onOpenBooking }: { bookings: Booking[] | null; onOpenBooking: (id: string) => void }) {
+function BookingGroup({ bookings, onOpenBooking, pastTitle }: {
+  bookings: Booking[];
+  onOpenBooking: (id: string) => void;
+  pastTitle: string;
+}) {
+  const upcoming = bookings.filter((booking) => booking.status === 'confirmed');
+  const past = bookings.filter((booking) => booking.status !== 'confirmed');
+  return (
+    <>
+      {upcoming.map((booking) => <BookingCard key={booking.id} booking={booking} onPress={() => onOpenBooking(booking.id)} />)}
+      {past.length ? (
+        <>
+          <AppText variant="label" tone="muted">{pastTitle}</AppText>
+          {past.map((booking) => <BookingCard key={booking.id} booking={booking} onPress={() => onOpenBooking(booking.id)} />)}
+        </>
+      ) : null}
+    </>
+  );
+}
+
+const upcomingCount = (bookings: Booking[]) => bookings.filter((booking) => booking.status === 'confirmed').length;
+
+/** Outgoing trips and incoming guests stay separate, so a resident who both hosts and travels never mixes them up. */
+function MyBookings({ bookings, onOpenBooking, onBrowse }: {
+  bookings: Booking[] | null;
+  onOpenBooking: (id: string) => void;
+  onBrowse: () => void;
+}) {
   if (!bookings) {
     return (
       <Card tone="soft">
@@ -191,25 +239,33 @@ function MyBookings({ bookings, onOpenBooking }: { bookings: Booking[] | null; o
       </Card>
     );
   }
-  const upcoming = bookings.filter((booking) => booking.status === 'confirmed');
-  const past = bookings.filter((booking) => booking.status !== 'confirmed');
+  const trips = bookings.filter((booking) => booking.role === 'traveler');
+  const guests = bookings.filter((booking) => booking.role === 'host');
+  const count = (items: Booking[], noun: string) => {
+    const upcoming = upcomingCount(items);
+    return upcoming ? upcoming + ' upcoming ' + noun + (upcoming === 1 ? '' : 's') : 'Nothing upcoming';
+  };
   return (
     <View style={styles.section}>
-      <SectionHeading title="Upcoming" subtitle="Stays you booked and guests in your room" />
-      {upcoming.length ? upcoming.map((booking) => (
-        <BookingCard key={booking.id} booking={booking} onPress={() => onOpenBooking(booking.id)} />
-      )) : (
-        <Card tone="soft">
-          <EmptyState icon="airplane-outline" title="No upcoming bookings"
-            description="Book an available stay to see it here." />
-        </Card>
-      )}
-      {past.length ? (
-        <View style={styles.section}>
-          <SectionHeading title="Past and cancelled" />
-          {past.map((booking) => <BookingCard key={booking.id} booking={booking} onPress={() => onOpenBooking(booking.id)} />)}
-        </View>
-      ) : null}
+      <View style={styles.section} testID="travel-trips">
+        <SectionHeading title="Your trips" subtitle={count(trips, 'stay')} />
+        {trips.length ? <BookingGroup bookings={trips} onOpenBooking={onOpenBooking} pastTitle="Past and cancelled trips" /> : (
+          <Card tone="soft">
+            <EmptyState icon="airplane-outline" title="No trips booked yet"
+              description="Stays you book in other Cohabs houses appear here."
+              action={<Button title="Browse available stays" variant="secondary" onPress={onBrowse} />} />
+          </Card>
+        )}
+      </View>
+      <View style={styles.section} testID="travel-guests">
+        <SectionHeading title="Guests in your room" subtitle={count(guests, 'guest')} />
+        {guests.length ? <BookingGroup bookings={guests} onOpenBooking={onOpenBooking} pastTitle="Past and cancelled guests" /> : (
+          <Card tone="soft">
+            <EmptyState icon="bed-outline" title="No guests yet"
+              description="When a resident books dates you published, they appear here." />
+          </Card>
+        )}
+      </View>
       <CreditsCard />
     </View>
   );
@@ -227,4 +283,7 @@ const styles = StyleSheet.create({
   switcher: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
   chips: { gap: theme.spacing.sm },
   statuses: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.xs },
+  guests: { gap: theme.spacing.xs },
+  guest: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
+  guestText: { flexShrink: 1 },
 });
