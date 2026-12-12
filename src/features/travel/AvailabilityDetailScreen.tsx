@@ -149,7 +149,7 @@ function ineligibleReason(detail: AvailabilityDetail, leaseReason: string | null
   if (detail.publicationStatus === 'withdrawn') return 'The host withdrew this availability.';
   if (detail.status === 'completed' || detail.status === 'expired') return 'These dates have passed.';
   if (!detail.remainingDates.length) return 'All dates for this stay are booked or held for a booking review.';
-  return 'You can’t book this stay with your current lease or bookings.';
+  return 'This stay isn’t open for booking right now. The host may still need to accept the current Terms & Conditions.';
 }
 
 function RangeList({ title, ranges, testID }: { title: string; ranges: DateRange[]; testID: string }) {

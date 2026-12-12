@@ -8,6 +8,7 @@ import { DateCalendar } from './DateCalendar';
 import { addDays, formatDate, nightLabel, nightsBetween, type AvailabilityDetail } from './model';
 import type { BookingReview } from './scenario2-model';
 import { Checkbox } from './terms/TermsAcceptance';
+import { formatInstant } from './travel-format';
 
 // Responses that mean the listing changed underneath the resident: refresh it and keep the chosen dates.
 const refreshCodes = new Set([
@@ -32,10 +33,14 @@ export function BookingForm({ detail, window, refreshing, onReviewed }: {
   const [error, setError] = useState<TravelApiError | null>(null);
   const submitting = useRef(false);
   const attempt = useRef<{ payload: string; key: string } | null>(null);
+  // The review this form last opened. The server counts its hold as taken nights, so the same request resumes it.
+  const [held, setHeld] = useState<{ payload: string; review: BookingReview } | null>(null);
 
   const bounds = bookingBounds(window);
   const range = { startDate, checkoutDate };
-  const problem = startDate && checkoutDate ? bookingProblem(range, window) : null;
+  const payload = stay.id + '/' + startDate + '/' + checkoutDate + '/' + insurance;
+  const resuming = held?.payload === payload;
+  const problem = startDate && checkoutDate && !resuming ? bookingProblem(range, window) : null;
   const nights = startDate && checkoutDate && !problem ? nightsBetween(startDate, checkoutDate) : 0;
   const period = startDate ? rangeContaining(startDate, window.remaining) : null;
   const longest = startDate ? addDays(startDate, window.maxNights) : '';
@@ -61,17 +66,23 @@ export function BookingForm({ detail, window, refreshing, onReviewed }: {
     submitting.current = true;
     setPending(true);
     setError(null);
-    const payload = stay.id + '/' + startDate + '/' + checkoutDate + '/' + insurance;
     if (attempt.current?.payload !== payload) attempt.current = { payload, key: requestKey() };
     try {
       // Creates a short review hold, not a booking. Confirmation happens on the review screen.
-      const review = await travelApi.book(stay.id, { ...range, insurance }, attempt.current.key);
+      let review = await travelApi.book(stay.id, { ...range, insurance }, attempt.current.key);
+      if (review.status === 'expired') {
+        // The earlier hold for this request ran out: the resident asked again, so start a new review.
+        attempt.current = { payload, key: requestKey() };
+        review = await travelApi.book(stay.id, { ...range, insurance }, attempt.current.key);
+      }
+      setHeld({ payload, review });
       refreshTravelData();
       onReviewed(review);
     } catch (failure) {
       const problemResponse = failure instanceof TravelApiError
         ? failure : new TravelApiError({ code: 'server_error', message: 'Travel is unavailable. Try again.' });
       if (problemResponse.code === 'request_conflict') attempt.current = null;
+      if (resuming) setHeld(null);
       setError(problemResponse);
       if (refreshCodes.has(problemResponse.code)) refreshTravelData();
     } finally {
@@ -129,7 +140,12 @@ export function BookingForm({ detail, window, refreshing, onReviewed }: {
       </AppText>
       {pending ? <LoadingState label="Preparing your booking review" /> : null}
       {refreshing && !pending ? <LoadingState label="Updating availability" /> : null}
-      <Button title="Review booking" onPress={submit} disabled={disabled} testID="booking-submit" />
+      {resuming && held ? (
+        <AppText variant="small" tone="muted" testID="booking-held">
+          These dates are held for your booking review until {formatInstant(held.review.expiresAt, stay.house.timezone)}.
+        </AppText>
+      ) : null}
+      <Button title={resuming ? 'Continue review' : 'Review booking'} onPress={submit} disabled={disabled} testID="booking-submit" />
     </View>
   );
 }
