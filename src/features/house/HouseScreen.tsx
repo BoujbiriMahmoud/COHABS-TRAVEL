@@ -17,7 +17,7 @@ import {
 } from '../../design-system';
 import { sampleHousemates, sharedRooms } from '../../fixtures/shell';
 import { useResident } from '../resident/ResidentContext';
-import { RoomDetails } from '../travel/TravelStayCard';
+import { HouseCover, RoomDetails } from '../travel/TravelStayCard';
 
 const resources = [
   {
@@ -77,6 +77,7 @@ export function HouseScreen() {
         ) : null}
         {assignment?.eligible ? (
           <>
+            <HouseCover key={assignment.house.houseId} house={assignment.house} gallery />
             <View style={styles.identity}>
               <View style={styles.houseMark}>
                 <Icon name="home-outline" size={32} color={theme.colors.ink} />

@@ -2,7 +2,7 @@
 
 | Item | Authoritative configuration |
 | --- | --- |
-| Branch and approved baseline | Active Sprint 2 branch `feat/travel-sprint2` from the reconciled Sprint 1 baseline `feat/travel-marketplace` at `fe59a08`. Claude’s UI work uses `feat/travel-sprint2-ui` and the shared contract. |
+| Branch and approved baseline | The jury build uses `feat/travel-jury-demo` from the integrated Scenario 2 frontend and backend. Keep the existing devices, API and volume together. |
 | Active frontend and backend worktree | `.local/cohabs-travel-marketplace` relative to the main checkout. Compose Watch syncs `app/` and `src/` from here into both Metro containers. The original Expo Go container retains its foundation-worktree label and persisted Expo login. |
 | Windows browser | Compose project `cohabs-travel-sprint0`, container `cohabs-travel-sprint0-web-1`, URL `http://127.0.0.1:8081`. |
 | Expo Go | Same Compose project, container `cohabs-travel-sprint0-expo-go-1`, launch URL `exp://192.168.4.211:8082`. Fast Refresh uses the existing Watch process. The Wi-Fi IP comes from the ignored `.env.expo-go.local`. |
@@ -10,13 +10,13 @@
 | Persistent Travel database | Docker volume `cohabs-travel-sprint1_travel-data`, mounted into the API at `/home/node`. SQLite file `/home/node/travel.sqlite`. Both reconciliation and pre-Sprint-2 backups are in `.local/travel/backups/` in the active worktree. |
 | Organizer data | The allowlisted read-only import at `.local/travel/organizer.json` in the active worktree contains 24 houses and seven synthetic assignments. Source `C:\Users\pcdeh\Documents\cohabs-mock-data`. MySQL `3307` and Adminer `8089` are loopback-only. |
 | Demo identity | `POST /api/travel/demo/session` defaults to the Brussels demo persona. Choose Paris or London explicitly. The browser and Expo Go reuse valid 12-hour tokens across application restarts. The API resolves member, lease, room and house for You, House and Travel. |
-| Business rules | 1–14 calendar nights, house-local today, arrival inclusive and checkout exclusive. Booking confirms immediately and blocks overlapping dates for both room and traveler. The cancellation cutoff is 48 elapsed hours before check-in. The configurable demo check-in default is 15:00 local. |
-| Ownership | Codex owns API, data, infrastructure and security. Claude owns booking and availability management UI and mobile testing. Both use the [Sprint 2 API contract](sprint-2-travel.md). |
+| Business rules | 1–14 calendar nights, arrival inclusive and checkout exclusive. Booking is confirmed only after the required terms acceptance and simulated funding. The cancellation cutoff is 48 elapsed hours before check-in. The demo defaults are 18:00 check-in and 10:00 checkout in the destination timezone. |
+| Ownership | Codex owns API, data, infrastructure and security. Claude owns booking and availability management UI and mobile testing. Both use the [Scenario 2 API contract](scenario-2-travel.md). |
 | Preserved handoff | `feat/travel-api` at `0b94573`, worktree `.local/cohabs-travel-api`. Container `cohabs-travel-api-api-1` is stopped and volume `cohabs-travel-api_travel-data` is retained. Port 8090 is retired from the shared environment. |
 
 Keep the current snapshot for the demo. It preserves stable synthetic assignments and lets the app run without organizer credentials or a runtime MySQL connection. Request a reviewed read-only refresh when organizer assignments change. The API revalidates the assignment and date rules from the loaded snapshot at publication time. Same-day organizer changes require a refreshed snapshot. Test publishing with the isolated in-memory or temporary SQLite harness. Use the shared endpoint for approved demo and mobile review.
 
-The [Sprint 1 API contract](sprint-1-travel.md#api-contract) still covers the marketplace and the publishing screen. The marketplace retains the neutral fallback for all 24 houses until approved property photos are available.
+The [jury demo runbook](jury-demo.md) records the verified photos, test personas and mobile setup. The approved property galleries are stored locally for the demo.
 
 Web and Expo Go each use one Metro worker on Windows Docker Desktop. Run browser regressions and full native bundle checks one at a time during local development. After recreating a container from the cached frontend image, copy the current `app/` and `src/` into `/workspace` once before starting Watch.
 

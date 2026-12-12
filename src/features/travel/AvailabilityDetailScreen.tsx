@@ -83,8 +83,9 @@ export function AvailabilityDetailScreen({ id, onBack, onReviewed, onOpenBooking
       <Card testID="travel-stay-detail">
         <HouseCover house={stay.house} gallery />
         <View style={styles.statuses}>
-          <Status label={availabilityStatusLabel[detail.status]} tone={availabilityTone(detail.status)} />
-          <Status label={coverageLabel[detail.bookingStatus]} />
+          <Status label={detail.withdrawalBlockedReason === 'pending_review' ? 'Review in progress' : availabilityStatusLabel[detail.status]}
+            tone={availabilityTone(detail.status)} />
+          {detail.status !== 'booked' || detail.bookingStatus !== 'fully_booked' ? <Status label={coverageLabel[detail.bookingStatus]} /> : null}
           {owner ? <Status label={detail.publicationStatus === 'published' ? 'Published' : 'Withdrawn'} /> : null}
         </View>
         <AppText variant="small" tone="muted">Published dates</AppText>

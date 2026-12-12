@@ -361,7 +361,7 @@ export class TravelStore {
     return {
       stay, publicationStatus: row.withdrawn_at ? 'withdrawn' : 'published',
       status: row.withdrawn_at ? 'cancelled' : closed ? (bookedDates.length ? 'completed' : 'expired')
-        : remainingDates.length ? 'available' : bookedDates.length ? 'booked' : 'expired',
+        : remainingDates.length || holds.length ? 'available' : bookedDates.length ? 'booked' : 'expired',
       roomLabel: owner ? this.catalogue.residents.get(member)?.roomLabel ?? null : null,
       bookingStatus: !bookedDates.length ? 'unbooked'
         : remainingRanges(stay, bookedDates, stay.startDate).length ? 'partially_booked' : 'fully_booked',

@@ -162,8 +162,9 @@ function MyAvailability({ details, legacy, onPublish, onOpenStay }: {
   const card = (detail: AvailabilityDetail) => (
     <TravelStayCard key={detail.stay.id} stay={detail.stay} onPress={() => onOpenStay(detail.stay.id)}>
       <View style={styles.statuses}>
-        <Status label={availabilityStatusLabel[detail.status]} tone={availabilityTone(detail.status)} />
-        <Status label={coverageLabel[detail.bookingStatus]} />
+        <Status label={detail.withdrawalBlockedReason === 'pending_review' ? 'Review in progress' : availabilityStatusLabel[detail.status]}
+          tone={availabilityTone(detail.status)} />
+        {detail.status !== 'booked' || detail.bookingStatus !== 'fully_booked' ? <Status label={coverageLabel[detail.bookingStatus]} /> : null}
       </View>
     </TravelStayCard>
   );

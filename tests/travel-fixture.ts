@@ -1,7 +1,7 @@
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
-import { createCatalogue, type OrganizerSnapshot } from '../server/travel/catalogue.ts';
+import { createCatalogue, type Catalogue, type OrganizerSnapshot } from '../server/travel/catalogue.ts';
 import { createTravelServer } from '../server/travel/http.ts';
 import { TravelStore } from '../server/travel/store.ts';
 import { loadTerms } from '../server/travel/scenario2-policy.ts';
@@ -28,8 +28,8 @@ export function testSnapshot(): OrganizerSnapshot {
   };
 }
 
-export async function testService(database = ':memory:', now = fixtureNow) {
-  const store = new TravelStore(database, createCatalogue(testSnapshot()), now);
+export async function testService(database = ':memory:', now = fixtureNow, catalogue: Catalogue = createCatalogue(testSnapshot())) {
+  const store = new TravelStore(database, catalogue, now);
   const server = createTravelServer(store, new Set([demoOrigin]));
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');

@@ -14,21 +14,26 @@ export function HouseCover({ house, gallery = false }: { house: TravelHouse; gal
   const [failed, setFailed] = useState('');
   const photo = photos[index] ?? photos[0];
   return (
-    <View style={styles.cover}>
-      {photo && failed !== photo ? (
-        <Image source={{ uri: mediaUrl(photo) }} style={styles.image} resizeMode="cover"
-          accessibilityLabel={house.name + ' house photo'} onError={() => setFailed(photo)} />
-      ) : (
-        <View style={styles.fallback} testID="house-media-fallback">
-          <Icon name="home-outline" size={theme.icon.lg} color={theme.colors.positive} />
-          <AppText tone="muted" variant="small">House photo unavailable</AppText>
-        </View>
-      )}
-      {photos.length > 1 ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="Next house photo"
-          onPress={() => setIndex((current) => (current + 1) % photos.length)} style={styles.nextPhoto}>
-          <Icon name="chevron-forward" size={theme.icon.sm} />
-        </Pressable>
+    <View>
+      <View style={styles.cover}>
+        {photo && failed !== photo ? (
+          <Image source={{ uri: mediaUrl(photo) }} style={styles.image} resizeMode="cover"
+            testID="house-media-photo" accessibilityLabel={house.name + ' property photograph'} onError={() => setFailed(photo)} />
+        ) : (
+          <View style={styles.fallback} testID="house-media-fallback">
+            <Icon name="home-outline" size={theme.icon.lg} color={theme.colors.positive} />
+            <AppText tone="muted" variant="small">House photo unavailable</AppText>
+          </View>
+        )}
+        {photos.length > 1 ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Next house photo"
+            onPress={() => setIndex((current) => (current + 1) % photos.length)} style={styles.nextPhoto}>
+            <Icon name="chevron-forward" size={theme.icon.sm} />
+          </Pressable>
+        ) : null}
+      </View>
+      {gallery && photos.length ? (
+        <AppText variant="small" tone="muted" style={styles.photoCaption}>Property gallery · sample spaces</AppText>
       ) : null}
     </View>
   );
@@ -109,6 +114,7 @@ export function BookingCard({ booking, onPress }: { booking: Booking; onPress: (
 const styles = StyleSheet.create({
   cover: { minHeight: 116, height: 116, borderRadius: theme.radii.md, overflow: 'hidden', backgroundColor: theme.colors.tint },
   image: { width: '100%', height: '100%' },
+  photoCaption: { marginTop: theme.spacing.xs },
   fallback: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: theme.spacing.sm },
   nextPhoto: {
     position: 'absolute', right: theme.spacing.sm, bottom: theme.spacing.sm,

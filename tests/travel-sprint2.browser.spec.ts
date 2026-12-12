@@ -1,9 +1,9 @@
 import { expect, test, type Page, type Route, type TestInfo } from '@playwright/test';
 
-import { demoOrigin, testService } from './travel-fixture';
+import { acceptedDemoTerms, demoOrigin, testService } from './travel-fixture';
 
 // Every test drives the real Travel API code in-process against its own in-memory database.
-// The fixture clock is 2026-12-24 11:00 UTC; every fixture house is in Europe/Brussels with 15:00 check-in.
+// The fixture clock is 2026-12-24 11:00 UTC; every fixture house is in Europe/Brussels with 18:00 check-in.
 
 type Service = Awaited<ReturnType<typeof testService>>;
 type Override = (route: Route, url: URL) => Promise<boolean>;
@@ -58,6 +58,14 @@ async function chooseDates(page: Page, prefix: 'travel' | 'booking', checkIn: st
   await page.getByTestId('checkout-' + checkout).click();
 }
 
+async function confirmReview(page: Page) {
+  const confirm = page.getByTestId('review-confirm');
+  await expect(confirm).toBeDisabled();
+  await page.getByTestId('terms-acceptance').click();
+  await confirm.click();
+  await expect(page.getByTestId('booking-confirmed')).toBeVisible();
+}
+
 test('keeps one resident across tabs, publishes, books as another persona and shows the host the booking', async ({ page }, info) => {
   const service = await testService();
   try {
@@ -85,6 +93,7 @@ test('keeps one resident across tabs, publishes, books as another persona and sh
     await chooseDates(page, 'travel', '2026-12-26', '2026-12-31');
     await expect(page.getByTestId('travel-nights')).toHaveText('5 nights');
     await page.getByTestId('travel-hosting-confirmation').click();
+    await page.getByTestId('terms-acceptance').click();
     await page.getByTestId('travel-submit').click();
     await expect(page.getByTestId('travel-published')).toBeVisible();
 
@@ -125,14 +134,15 @@ test('keeps one resident across tabs, publishes, books as another persona and sh
     await capture(page, info, 'sprint2-booking-form.png');
 
     await page.getByTestId('booking-submit').click();
+    await confirmReview(page);
     await expect(page).toHaveURL(/\/community\/booking\//);
     await expect(page.getByTestId('booking-confirmed')).toBeVisible();
     const booking = page.getByTestId('travel-booking-detail');
     await expect(booking).toContainText('Demo House 1');
     await expect(booking).toContainText('Hosted by Demo resident · Brussels');
     await expect(booking).toContainText('3 nights');
-    await expect(page.getByTestId('booking-check-in-at')).toContainText('27 Dec 2026, 15:00');
-    await expect(page.getByTestId('booking-deadline')).toContainText('25 Dec 2026, 15:00');
+    await expect(page.getByTestId('booking-check-in-at')).toContainText('27 Dec 2026, 18:00');
+    await expect(page.getByTestId('booking-deadline')).toContainText('25 Dec 2026, 18:00');
     await expect(page.getByTestId('cancel-booking')).toBeEnabled();
     await checkWidth(page);
     await capture(page, info, 'sprint2-booking-detail.png');
@@ -166,7 +176,11 @@ test('keeps one resident across tabs, publishes, books as another persona and sh
 
 test('allows cancellation only before the deadline and never shows success before the API confirms', async ({ page }, info) => {
   const service = await testService();
-  const paris = service.store.publish('demo-paris', { startDate: '2026-12-24', checkoutDate: '2026-12-26', hostingConfirmed: true }, 'paris-short-stay');
+  const paris = service.store.publish(
+    'demo-paris', { startDate: '2026-12-24', checkoutDate: '2026-12-26', hostingConfirmed: true }, 'paris-short-stay', acceptedDemoTerms,
+  );
+  const madrid = service.store.myAvailability('demo-madrid')[0];
+  service.store.acceptHostingTerms('demo-madrid', madrid.stay.id, acceptedDemoTerms);
   let failNextCancel = true;
   try {
     const { errors } = await connect(page, service, async (route, url) => {
@@ -178,12 +192,13 @@ test('allows cancellation only before the deadline and never shows success befor
       return false;
     });
 
-    // Check-in today at 15:00: the deadline passed 48 hours earlier, so the API refuses cancellation.
+    // Check-in today at 18:00 puts this stay inside the cancellation window.
     await page.goto('/community/stay/' + paris.stay.id);
     await chooseDates(page, 'booking', '2026-12-24', '2026-12-25');
     await page.getByTestId('booking-submit').click();
+    await confirmReview(page);
     await expect(page.getByTestId('booking-confirmed')).toBeVisible();
-    await expect(page.getByTestId('booking-deadline')).toContainText('22 Dec 2026, 15:00');
+    await expect(page.getByTestId('booking-deadline')).toContainText('22 Dec 2026, 18:00');
     await expect(page.getByTestId('cancel-blocked')).toContainText(
       'This stay can no longer be cancelled because check-in is less than 48 hours away or the cancellation deadline has passed.');
     await expect(page.getByTestId('cancel-booking')).toBeDisabled();
@@ -194,7 +209,8 @@ test('allows cancellation only before the deadline and never shows success befor
     await page.getByTestId('travel-stay').filter({ hasText: 'Demo House 3' }).click();
     await chooseDates(page, 'booking', '2026-12-27', '2026-12-30');
     await page.getByTestId('booking-submit').click();
-    await expect(page.getByTestId('booking-deadline')).toContainText('25 Dec 2026, 15:00');
+    await confirmReview(page);
+    await expect(page.getByTestId('booking-deadline')).toContainText('25 Dec 2026, 18:00');
 
     await page.getByTestId('cancel-booking').click();
     await expect(page.getByTestId('cancel-confirmation')).toBeVisible();
@@ -229,6 +245,7 @@ test('keeps chosen dates after a booking conflict, blocks repeated taps and refr
   const service = await testService();
   const listing = service.store.marketplace('demo-brussels').offers.find((stay) => stay.house.name === 'Demo House 2');
   if (!listing) throw new Error('Expected the seeded Paris stay.');
+  service.store.acceptHostingTerms('demo-paris', listing.id, acceptedDemoTerms);
   let bookingRequests = 0;
   let releaseBooking: () => void = () => undefined;
   const held = new Promise<void>((resolve) => { releaseBooking = resolve; });
@@ -236,6 +253,12 @@ test('keeps chosen dates after a booking conflict, blocks repeated taps and refr
     const { errors } = await connect(page, service, async (route, url) => {
       if (route.request().method() === 'POST' && url.pathname.endsWith('/bookings')) {
         bookingRequests++;
+        if (bookingRequests === 1) {
+          const other = service.store.startBookingReview(
+            'demo-london', listing.id, { startDate: '2026-12-27', checkoutDate: '2026-12-29' }, false, 'london-first',
+          );
+          service.store.confirmBooking('demo-london', other.review.id, { terms: acceptedDemoTerms, simulatedFunding: 'succeed' });
+        }
         if (bookingRequests === 2) await held;
       }
       return false;
@@ -243,8 +266,6 @@ test('keeps chosen dates after a booking conflict, blocks repeated taps and refr
 
     await page.goto('/community/stay/' + listing.id);
     await chooseDates(page, 'booking', '2026-12-26', '2026-12-28');
-    // Another resident books the same nights while this screen is open.
-    service.store.book('demo-london', listing.id, { startDate: '2026-12-27', checkoutDate: '2026-12-29' }, 'london-first');
     await page.getByTestId('booking-submit').click();
     await expect(page.getByTestId('booking-error')).toContainText('already booked');
     await expect(page.getByTestId('booking-check-in-field')).toContainText('26 December 2026');
@@ -259,6 +280,7 @@ test('keeps chosen dates after a booking conflict, blocks repeated taps and refr
     await expect(page.getByTestId('booking-submit')).toBeDisabled();
     await page.getByTestId('booking-submit').click({ force: true });
     releaseBooking();
+    await confirmReview(page);
     await expect(page.getByTestId('booking-confirmed')).toBeVisible();
     expect(bookingRequests).toBe(2);
     expect(service.store.myBookings('demo-brussels')).toHaveLength(1);

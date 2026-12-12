@@ -12,7 +12,7 @@ async function capture(page: Page, info: TestInfo, file: string) {
   await page.screenshot({ path: info.outputPath(file), animations: 'disabled' });
 }
 
-test('preserves marketplace and date selection while blocking publish without explicit terms', async ({ page }, info) => {
+test('preserves marketplace and date selection and requires explicit terms before publishing', async ({ page }, info) => {
   const service = await testService();
   let failNextPublication = true;
   let enrollments = 0;
@@ -87,21 +87,22 @@ test('preserves marketplace and date selection while blocking publish without ex
     const submit = page.getByTestId('travel-submit');
     await expect(submit).toBeDisabled();
     await page.getByTestId('travel-hosting-confirmation').click();
+    await expect(submit).toBeDisabled();
+    await page.getByTestId('terms-acceptance').click();
     await submit.click();
     await expect(page.getByTestId('travel-publish-error')).toContainText('Try again.');
     await expect(page.getByTestId('travel-check-in-field')).toContainText('29 December 2026');
     await expect(page.getByTestId('travel-nights')).toHaveText('1 night');
     await expect(page.getByTestId('travel-published')).toHaveCount(0);
     await submit.click();
-    await expect(page.getByTestId('travel-publish-error')).toContainText('Explicitly accept the demo terms');
-    await expect(page.getByTestId('travel-published')).toHaveCount(0);
+    await expect(page.getByTestId('travel-published')).toBeVisible();
 
     const otherResident = service.store.issueSession('demo-paris');
     const discovery = await fetch(service.origin + '/api/travel/availability', {
       headers: { Authorization: 'Bearer ' + otherResident.token },
     });
     expect(discovery.status).toBe(200);
-    expect((await discovery.json()).offers).not.toEqual(expect.arrayContaining([
+    expect((await discovery.json()).offers).toEqual(expect.arrayContaining([
       expect.objectContaining({ startDate: '2026-12-29', checkoutDate: '2026-12-30', nights: 1 }),
     ]));
     expect(errors).toEqual([]);
@@ -135,7 +136,7 @@ test('shares the selected resident across House, You and Travel, and keeps it th
     expect(enrollments).toBe(2);
     service.store.db.exec('UPDATE travel_sessions SET expires_at=0');
     await restarted.goto('/you');
-    await expect(restarted.getByTestId('you-residence')).toContainText('Your demo session expired');
+    await expect(restarted.getByTestId('session-ended')).toBeVisible();
     expect(enrollments).toBe(2);
   } finally { await service.stop(); }
 });
