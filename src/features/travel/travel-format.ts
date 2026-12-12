@@ -40,6 +40,30 @@ export function availabilityTone(status: AvailabilityStatus) {
   return status === 'available' ? 'positive' as const : status === 'booked' ? 'accent' as const : 'neutral' as const;
 }
 
+/** Integer cents from the API, shown as euros. */
+export function formatMoney(cents: number) {
+  return new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'EUR' }).format(cents / 100);
+}
+
+/** Local wall-clock time of an instant in the destination, for example "18:00". */
+export function formatLocalTime(iso: string, timezone: string) {
+  try {
+    return new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: timezone }).format(new Date(iso));
+  } catch {
+    return new Date(iso).toISOString().slice(11, 16) + ' UTC';
+  }
+}
+
+export function formatDuration(totalSeconds: number) {
+  const seconds = Math.max(0, Math.floor(totalSeconds));
+  const days = Math.floor(seconds / 86_400);
+  const hours = Math.floor((seconds % 86_400) / 3_600);
+  const minutes = Math.floor((seconds % 3_600) / 60);
+  if (days) return `${days}d ${hours}h ${minutes}m`;
+  if (hours) return `${hours}h ${minutes}m`;
+  return `${minutes}m ${seconds % 60}s`;
+}
+
 export function participantLine(booking: Booking) {
   return booking.role === 'traveler'
     ? 'Hosted by ' + booking.otherParticipant.displayName

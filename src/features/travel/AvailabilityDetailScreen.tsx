@@ -6,7 +6,9 @@ import { isUnsupported, travelApi } from './api';
 import type { BookingWindow } from './booking-dates';
 import { BookingForm } from './BookingForm';
 import { nightLabel, nightsBetween, type AvailabilityDetail, type Booking, type DateRange } from './model';
+import type { BookingReview } from './scenario2-model';
 import { CancelBookingPanel, CancellationTerms, WithdrawPanel } from './StayActions';
+import { HostTermsPanel } from './terms/HostTermsPanel';
 import {
   availabilityStatusLabel, availabilityTone, bookingStatusLabel, bookingTone, coverageLabel, formatRange, participantLine,
 } from './travel-format';
@@ -31,11 +33,12 @@ const isOwner = (detail: AvailabilityDetail) =>
   detail.roomLabel !== null || detail.withdrawalBlockedReason !== null || detail.actions.includes('withdraw')
   || detail.bookings.some((booking) => booking.role === 'host');
 
-export function AvailabilityDetailScreen({ id, onBack, onBooked, onOpenBooking }: {
+export function AvailabilityDetailScreen({ id, onBack, onReviewed, onOpenBooking, onOpenTerms }: {
   id: string;
   onBack: () => void;
-  onBooked: (booking: Booking) => void;
+  onReviewed: (review: BookingReview) => void;
   onOpenBooking: (id: string) => void;
+  onOpenTerms: () => void;
 }) {
   const { state, retry } = useTravelQuery('availability:' + id, () => loadStay(id));
   const resident = useResident().state;
@@ -104,6 +107,7 @@ export function AvailabilityDetailScreen({ id, onBack, onBooked, onOpenBooking }
 
       {owner ? (
         <View style={styles.section}>
+          {detail.actions.includes('accept_hosting_terms') ? <HostTermsPanel detail={detail} onOpenTerms={onOpenTerms} /> : null}
           <SectionHeading title="Bookings" subtitle="Residents staying in your room" />
           {detail.bookings.length ? detail.bookings.map((booking) => (
             <BookingSummary key={booking.id} booking={booking} refreshing={state.refreshing} onOpen={() => onOpenBooking(booking.id)} />
@@ -127,7 +131,7 @@ export function AvailabilityDetailScreen({ id, onBack, onBooked, onOpenBooking }
       ) : null}
 
       {!owner && detail.actions.includes('book') ? (
-        <BookingForm key={stay.id} detail={detail} window={window} refreshing={state.refreshing} onBooked={onBooked} />
+        <BookingForm key={stay.id} detail={detail} window={window} refreshing={state.refreshing} onReviewed={onReviewed} />
       ) : null}
       {!owner && !detail.actions.includes('book') ? (
         <Card tone="soft" testID="stay-eligibility">
@@ -143,7 +147,7 @@ function ineligibleReason(detail: AvailabilityDetail, leaseReason: string | null
   if (leaseReason) return leaseReason;
   if (detail.publicationStatus === 'withdrawn') return 'The host withdrew this availability.';
   if (detail.status === 'completed' || detail.status === 'expired') return 'These dates have passed.';
-  if (!detail.remainingDates.length) return 'All dates for this stay are booked.';
+  if (!detail.remainingDates.length) return 'All dates for this stay are booked or held for a booking review.';
   return 'You can’t book this stay with your current lease or bookings.';
 }
 

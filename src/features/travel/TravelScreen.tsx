@@ -6,6 +6,7 @@ import { isUnsupported, travelApi } from './api';
 import type { AvailabilityDetail, Booking, Marketplace, TravelStay } from './model';
 import { availabilityStatusLabel, availabilityTone, coverageLabel } from './travel-format';
 import { BookingCard, TravelStayCard } from './TravelStayCard';
+import { CreditsCard } from './CreditsCard';
 import { useTravelQuery } from './useTravelQuery';
 
 export type TravelView = 'discover' | 'mine' | 'bookings';
@@ -208,6 +209,7 @@ function MyBookings({ bookings, onOpenBooking }: { bookings: Booking[] | null; o
           {past.map((booking) => <BookingCard key={booking.id} booking={booking} onPress={() => onOpenBooking(booking.id)} />)}
         </View>
       ) : null}
+      <CreditsCard />
     </View>
   );
 }

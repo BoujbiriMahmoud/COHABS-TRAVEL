@@ -6,12 +6,12 @@ import { refreshTravelData, TravelApiError, travelApi } from './api';
 import type { AvailabilityDetail, Booking } from './model';
 import { CANCELLATION_CLOSED, formatInstant, formatRange } from './travel-format';
 
-function failureOf(error: unknown) {
+export function failureOf(error: unknown) {
   return error instanceof TravelApiError ? error : new TravelApiError({ code: 'server_error', message: 'Travel is unavailable. Try again.' });
 }
 
 /** Inline confirmation: works the same on web, iOS and Android, unlike native alerts. */
-function ConfirmPanel({ title, description, confirmLabel, keepLabel, pending, pendingLabel, onConfirm, onKeep, testID }: {
+export function ConfirmPanel({ title, description, confirmLabel, keepLabel, pending, pendingLabel, onConfirm, onKeep, testID }: {
   title: string;
   description: string;
   confirmLabel: string;
@@ -121,6 +121,7 @@ export function CancelBookingPanel({ booking, refreshing }: { booking: Booking; 
 
 const withdrawalReasons: Record<NonNullable<AvailabilityDetail['withdrawalBlockedReason']>, string> = {
   confirmed_booking: 'This availability has a confirmed booking, so it can’t be withdrawn. Cancel the booking first if your plans change.',
+  pending_review: 'A resident is reviewing a booking for these dates, so you can’t withdraw right now. Try again once the hold ends.',
   withdrawn: 'You withdrew this availability. Residents can no longer book it.',
   closed: 'These dates have passed, so there’s nothing to withdraw.',
 };

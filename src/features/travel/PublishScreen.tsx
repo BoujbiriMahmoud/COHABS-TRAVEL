@@ -2,16 +2,21 @@ import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppHeader, AppText, Button, Card, EmptyState, Icon, ListRow, LoadingState, Screen, SectionHeading, theme } from '../../design-system';
-import { refreshTravelData, requestKey, travelApi } from './api';
+import { refreshTravelData, requestKey, TravelApiError, travelApi } from './api';
 import { isTakenNight } from './booking-dates';
 import { DateCalendar } from './DateCalendar';
 import { addDays, formatDate, hasAvailableNight, nightLabel, nightsBetween, validateRange, type MyRoom, type TravelStay } from './model';
+import { DraftBanner, TermsAcceptance, useTermsAcceptance } from './terms/TermsAcceptance';
 import { HouseCover, RoomDetails } from './TravelStayCard';
 import { useTravelQuery } from './useTravelQuery';
 
 type EligibleRoom = Extract<MyRoom, { eligible: true }>;
 
-export function PublishScreen({ onBack, onPublished }: { onBack: () => void; onPublished: (stay: TravelStay) => void }) {
+export function PublishScreen({ onBack, onPublished, onOpenTerms }: {
+  onBack: () => void;
+  onPublished: (stay: TravelStay) => void;
+  onOpenTerms: () => void;
+}) {
   const { state, retry } = useTravelQuery('my-room', travelApi.myRoom);
   const room: MyRoom | null = state.status === 'ready' ? state.data : null;
 
@@ -32,13 +37,20 @@ export function PublishScreen({ onBack, onPublished }: { onBack: () => void; onP
             action={<Button title="Publish availability" onPress={() => undefined} disabled />} />
         </Card>
       ) : null}
-      {room?.eligible ? <AvailabilityForm assignment={room} onPublished={onPublished} /> : null}
+      {room?.eligible ? <AvailabilityForm assignment={room} onPublished={onPublished} onOpenTerms={onOpenTerms} /> : null}
     </Screen>
   );
 }
 
-function AvailabilityForm({ assignment, onPublished }: { assignment: EligibleRoom; onPublished: (stay: TravelStay) => void }) {
+function AvailabilityForm({ assignment, onPublished, onOpenTerms }: {
+  assignment: EligibleRoom;
+  onPublished: (stay: TravelStay) => void;
+  onOpenTerms: () => void;
+}) {
   const { house, room, limits } = assignment;
+  const termsQuery = useTravelQuery('terms', travelApi.terms);
+  const terms = termsQuery.state.status === 'ready' ? termsQuery.state.data : null;
+  const { accepted, setAccepted } = useTermsAcceptance('publish:' + house.name + '|' + room.label, terms);
   const [startDate, setStartDate] = useState('');
   const [checkoutDate, setCheckoutDate] = useState('');
   const [picker, setPicker] = useState<'check-in' | 'checkout' | null>(null);
@@ -71,20 +83,28 @@ function AvailabilityForm({ assignment, onPublished }: { assignment: EligibleRoo
     setPicker(null);
   }
 
-  const disabled = !canChooseDates || !startDate || !checkoutDate || !!problem || !confirmed || pending;
+  const disabled = !canChooseDates || !startDate || !checkoutDate || !!problem || !confirmed || !terms || !accepted || pending
+    || (termsQuery.state.status === 'ready' && termsQuery.state.refreshing);
   async function submit() {
-    if (disabled || submitting.current) return;
+    if (disabled || !terms || submitting.current) return;
     submitting.current = true;
     setPending(true);
     setError('');
     const payload = startDate + '/' + checkoutDate;
     if (attempt.current?.payload !== payload) attempt.current = { payload, key: requestKey() };
     try {
-      const stay = await travelApi.publish({ startDate, checkoutDate, hostingConfirmed: true }, attempt.current.key);
+      const stay = await travelApi.publish({
+        startDate, checkoutDate, hostingConfirmed: true, terms: { accepted: true, version: terms.version, checksum: terms.checksum },
+      }, attempt.current.key);
       refreshTravelData();
       onPublished(stay);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Try publishing again.');
+      if (failure instanceof TravelApiError && failure.code === 'terms_superseded') {
+        // A newer terms version replaced the one accepted here: show it and ask again.
+        setAccepted(false);
+        termsQuery.retry();
+      }
     } finally {
       submitting.current = false;
       setPending(false);
@@ -137,12 +157,23 @@ function AvailabilityForm({ assignment, onPublished }: { assignment: EligibleRoo
         </View>
         <AppText style={styles.flex}>I confirm that my room will be available during these dates.</AppText>
       </Pressable>
+      {terms ? <DraftBanner terms={terms} /> : null}
+      {termsQuery.state.status === 'loading' ? <LoadingState label="Loading the terms" /> : null}
+      {termsQuery.state.status === 'error' ? (
+        <Card>
+          <AppText accessibilityRole="alert" testID="travel-terms-error">{termsQuery.state.error.message}</AppText>
+          <Button title="Retry" variant="secondary" onPress={termsQuery.retry} />
+        </Card>
+      ) : null}
       {error ? (
         <Card>
           <AppText accessibilityLiveRegion="polite" accessibilityRole="alert" testID="travel-publish-error">{error}</AppText>
         </Card>
       ) : null}
       {pending ? <LoadingState label="Publishing availability" /> : null}
+      {terms ? (
+        <TermsAcceptance terms={terms} accepted={accepted} onChange={setAccepted} onOpenTerms={onOpenTerms} disabled={pending} />
+      ) : null}
       <Button title="Publish availability" onPress={submit} disabled={disabled} testID="travel-submit" />
     </>
   );

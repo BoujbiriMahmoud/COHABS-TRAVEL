@@ -14,6 +14,7 @@ import {
   theme,
 } from '../../design-system';
 import { DemoAccountChooser } from '../resident/DemoAccountChooser';
+import { CreditsCard } from '../travel/CreditsCard';
 import { residentHouse, residentName, residentPlace, useResident } from '../resident/ResidentContext';
 
 const accountItems = [
@@ -78,6 +79,8 @@ export function YouScreen() {
           <Status label="Shared Table" tone="accent" />
         </View>
       </Card>
+
+      <CreditsCard />
 
       <View style={styles.section}>
         <SectionHeading title="Demo account" subtitle="Switch synthetic residents to test booking between houses." />

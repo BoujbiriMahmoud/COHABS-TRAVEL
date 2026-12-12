@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppHeader, AppText, Button, Card, Divider, EmptyState, ListRow, LoadingState, Screen, Status, theme } from '../../design-system';
 import { isUnsupported, travelApi } from './api';
+import { StayOperationsPanel } from './stay/StayOperationsPanel';
 import { CancelBookingPanel, CancellationTerms } from './StayActions';
 import { bookingStatusLabel, bookingTone, participantLine } from './travel-format';
 import { HouseCover, StayDates } from './TravelStayCard';
@@ -46,7 +47,9 @@ export function BookingDetailScreen({ id, created, onBack, onOpenStay }: {
       {created && booking.status === 'confirmed' ? (
         <Card tone="soft">
           <AppText variant="subtitle" accessibilityLiveRegion="polite" testID="booking-confirmed">Booking confirmed.</AppText>
-          <AppText tone="muted">Your host can see your booking. You’ll find it under My bookings.</AppText>
+          <AppText tone="muted">
+            The simulated deposit is authorized and your host can now see your booking. You’ll find it under My bookings.
+          </AppText>
         </Card>
       ) : null}
       <Card testID="travel-booking-detail">
@@ -63,6 +66,7 @@ export function BookingDetailScreen({ id, created, onBack, onOpenStay }: {
         <Divider />
         <CancelBookingPanel booking={booking} refreshing={state.refreshing} />
       </Card>
+      <StayOperationsPanel booking={booking} />
       <Card>
         <ListRow title={traveler ? 'View the published stay' : 'View your availability'} icon="home-outline"
           onPress={() => onOpenStay(booking.availabilityId)} testID="booking-open-stay" />

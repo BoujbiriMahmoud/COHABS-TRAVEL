@@ -184,6 +184,20 @@ export const travelApi = {
   credits: () => authenticated<PromotionalCredits>('/credits'),
 };
 
+/** Loads an authenticated synthetic image (for example a condition sample) as a data URL for <Image>. */
+export async function authorizedImage(path: string) {
+  const token = await getSession();
+  const response = await fetch(apiOrigin() + path, { headers: { Authorization: 'Bearer ' + token } });
+  if (!response.ok) throw new TravelApiError({ code: 'image_unavailable', message: 'The sample photo is unavailable.' });
+  const blob = await response.blob();
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new TravelApiError({ code: 'image_unavailable', message: 'The sample photo is unavailable.' }));
+    reader.readAsDataURL(blob);
+  });
+}
+
 export function requestKey() {
   return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
 }

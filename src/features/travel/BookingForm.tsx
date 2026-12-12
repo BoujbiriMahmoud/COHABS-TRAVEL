@@ -5,26 +5,30 @@ import { AppText, Button, Card, ListRow, LoadingState, SectionHeading, theme } f
 import { refreshTravelData, requestKey, TravelApiError, travelApi } from './api';
 import { bookingBounds, bookingProblem, canCheckIn, isTakenNight, rangeContaining, type BookingWindow } from './booking-dates';
 import { DateCalendar } from './DateCalendar';
-import { addDays, formatDate, nightLabel, nightsBetween, type AvailabilityDetail, type Booking } from './model';
+import { addDays, formatDate, nightLabel, nightsBetween, type AvailabilityDetail } from './model';
+import type { BookingReview } from './scenario2-model';
+import { Checkbox } from './terms/TermsAcceptance';
 
 // Responses that mean the listing changed underneath the resident: refresh it and keep the chosen dates.
 const refreshCodes = new Set([
   'availability_not_found', 'outside_availability', 'room_booking_conflict', 'traveler_booking_conflict', 'own_room',
+  'host_terms_required', 'listing_closed',
 ]);
 
 const longDate = { day: 'numeric', month: 'long', year: 'numeric' } as const;
 
-export function BookingForm({ detail, window, refreshing, onBooked }: {
+export function BookingForm({ detail, window, refreshing, onReviewed }: {
   detail: AvailabilityDetail;
   window: BookingWindow;
   refreshing: boolean;
-  onBooked: (booking: Booking) => void;
+  onReviewed: (review: BookingReview) => void;
 }) {
   const { stay } = detail;
   const [startDate, setStartDate] = useState('');
   const [checkoutDate, setCheckoutDate] = useState('');
   const [picker, setPicker] = useState<'check-in' | 'checkout' | null>(null);
   const [pending, setPending] = useState(false);
+  const [insurance, setInsurance] = useState(false);
   const [error, setError] = useState<TravelApiError | null>(null);
   const submitting = useRef(false);
   const attempt = useRef<{ payload: string; key: string } | null>(null);
@@ -57,12 +61,13 @@ export function BookingForm({ detail, window, refreshing, onBooked }: {
     submitting.current = true;
     setPending(true);
     setError(null);
-    const payload = stay.id + '/' + startDate + '/' + checkoutDate;
+    const payload = stay.id + '/' + startDate + '/' + checkoutDate + '/' + insurance;
     if (attempt.current?.payload !== payload) attempt.current = { payload, key: requestKey() };
     try {
-      const booking = await travelApi.book(stay.id, range, attempt.current.key);
+      // Creates a short review hold, not a booking. Confirmation happens on the review screen.
+      const review = await travelApi.book(stay.id, { ...range, insurance }, attempt.current.key);
       refreshTravelData();
-      onBooked(booking);
+      onReviewed(review);
     } catch (failure) {
       const problemResponse = failure instanceof TravelApiError
         ? failure : new TravelApiError({ code: 'server_error', message: 'Travel is unavailable. Try again.' });
@@ -106,16 +111,31 @@ export function BookingForm({ detail, window, refreshing, onBooked }: {
       {picker && taken.length ? (
         <AppText variant="small" tone="muted">Struck-through nights are already booked, by another resident or by you.</AppText>
       ) : null}
+      <Card>
+        <View style={styles.option}>
+          <Checkbox checked={insurance} onChange={(value) => { setError(null); setInsurance(value); }}
+            disabled={pending} label="Add optional stay insurance" testID="booking-insurance" />
+          <View style={styles.optionText}>
+            <AppText variant="subtitle">Add optional stay insurance</AppText>
+            <AppText variant="small" tone="muted">
+              Simulated for the demo. Cohabs sets the amount, and you’ll see it in your deposit before you confirm.
+            </AppText>
+          </View>
+        </View>
+      </Card>
       <AppText variant="small" tone="muted">
-        You can cancel until 48 hours before check-in. A stay that starts within 48 hours can’t be cancelled once booked.
+        Next you’ll review the deposit, the cancellation policy and the Terms & Conditions. Nothing is booked until you
+        confirm. You can cancel until 48 hours before check-in.
       </AppText>
-      {pending ? <LoadingState label="Booking your stay" /> : null}
+      {pending ? <LoadingState label="Preparing your booking review" /> : null}
       {refreshing && !pending ? <LoadingState label="Updating availability" /> : null}
-      <Button title="Book stay" onPress={submit} disabled={disabled} testID="booking-submit" />
+      <Button title="Review booking" onPress={submit} disabled={disabled} testID="booking-submit" />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   section: { gap: theme.spacing.md },
+  option: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
+  optionText: { flex: 1, minWidth: 0, gap: theme.spacing.xs },
 });
