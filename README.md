@@ -20,9 +20,33 @@ docker compose up --build -d
 
 Open [localhost:8081](http://127.0.0.1:8081). The first build downloads the pinned dependencies. For startup diagnostics, use `docker compose ps` and `docker compose logs -f web`. If port 8081 is occupied, stop the other dev server or change the loopback host port in `compose.yaml`. Stop the frontend with `docker compose down`.
 
-Run `docker compose watch` after startup to sync edits to `app` and `src` into the development container. Metro reloads the browser as changes arrive.
+Use the Expo Go service below for live development with Fast Refresh.
 
 The demo has Feed, House, Community, Messages, and You tabs. Community opens Travel inside its own stack. The Travel landing page is the extension point for a future feature cycle. Screen records and conversations are synthetic. The frontend runs independently of the organizer database.
+
+## Live development on an iPhone
+
+Join the same trusted Wi-Fi on Windows and the iPhone. Install the current [Expo Go for SDK 58](https://expo.dev/go) from the App Store and allow Expo Go access to the local network.
+
+In the feature worktree, use `ipconfig` to find the connected Wi-Fi adapter’s IPv4 address. Save that address in the ignored `.env.expo-go.local` file as `COHABS_EXPO_LAN_IP=<Wi-Fi IPv4 address>`. The optional mobile service publishes TCP port 8082 on that specific adapter. The browser service remains on loopback.
+
+```powershell
+$expoGo = @('--env-file', '.env.expo-go.local', '-f', 'compose.yaml', '-f', 'compose.expo-go.yaml')
+docker compose @expoGo up -d --no-build --pull never expo-go
+docker compose @expoGo exec -e CI=0 expo-go node node_modules/expo/bin/cli login --no-browser
+```
+
+The mobile service uses the same local image as the browser service. On a fresh checkout, use `docker compose build web` once before starting it. Sign in through the terminal prompt and use the same Expo account on the iPhone. The Expo CLI session is stored in the dedicated Docker volume. [Expo Go sign-in guide](https://docs.expo.dev/troubleshooting/expo-go-sign-in-required/)
+
+Scan the Expo Go QR code with the iPhone Camera and tap **Open in Expo Go**. The launch URL is `exp://<Wi-Fi IPv4 address>:8082`. If the link cannot connect, open `http://<Wi-Fi IPv4 address>:8082/status` in iPhone Safari to check whether the device can reach Metro. [Expo connection guide](https://docs.expo.dev/troubleshooting/development-server-connection/)
+
+Run the watcher in a separate terminal with the same `$expoGo` arguments.
+
+```powershell
+docker compose @expoGo watch --no-up expo-go
+```
+
+Saved edits to `app` and `src` sync to the running Metro service for Fast Refresh. Keep the watcher running while editing. If Windows receives a different Wi-Fi address, update the local file and run the mobile service startup command again with the new QR link. Build `web` again after dependency changes, then recreate just `expo-go`. To stop iPhone testing, stop the watcher and run `docker compose @expoGo stop expo-go`.
 
 ## Verify the foundation
 

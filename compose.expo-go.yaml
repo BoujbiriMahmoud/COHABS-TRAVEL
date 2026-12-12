@@ -1,0 +1,40 @@
+services:
+  expo-go:
+    image: cohabs-travel-sprint0-web:latest
+    pull_policy: never
+    init: true
+    command: ['node', 'node_modules/expo/bin/cli', 'start', '--go', '--lan', '--port', '8082', '--max-workers', '2']
+    environment:
+      CI: ''
+      EXPO_PACKAGER_PROXY_URL: 'http://${COHABS_EXPO_LAN_IP:?Set your Windows Wi-Fi IPv4 address}:8082'
+      EXPO_NO_DEV_MENU: '0'
+    ports:
+      - target: 8082
+        published: '8082'
+        host_ip: '${COHABS_EXPO_LAN_IP:?Set your Windows Wi-Fi IPv4 address}'
+        protocol: tcp
+    volumes:
+      - expo-go-home:/home/node
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:8082/status').then(async (r) => { if (!r.ok || (await r.text()).trim() !== 'packager-status:running') process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+    develop:
+      watch:
+        - action: sync
+          path: ./app
+          target: /workspace/app
+          initial_sync: true
+        - action: sync
+          path: ./src
+          target: /workspace/src
+          initial_sync: true
+
+volumes:
+  expo-go-home:

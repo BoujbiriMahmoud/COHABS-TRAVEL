@@ -12,6 +12,7 @@ The Sprint 0 brief puts Travel within Community in the mobile application. It ca
 - Keep route files thin. Primary tabs live in `app/(tabs)`, while Community owns the stack containing its index and the Travel route. Travel's UI lives in `src/features/travel`.
 - Keep shared tokens and presentation components in `src/design-system`. Give the prototype an original visual treatment and use the reference screenshots for screen purposes, navigation, and interaction patterns. Bundled text and user-facing records are synthetic.
 - Run Expo Metro in Docker Compose with a loopback-only host port for the browser. The frontend stack has its own lifecycle, dependencies, and network.
+- Use a separate, optional Expo Go service for physical iPhone development. Bind its Metro port to the Windows Wi-Fi IPv4 address and advertise that same address in Expo’s development URLs. Docker Compose Watch syncs frontend edits into Metro, and Expo CLI sign-in uses a dedicated Docker volume.
 - Introduce an API adapter only when a later feature has an approved contract and needs one. The candidate backend remains Node.js, TypeScript, REST, and an authorized read-only organizer interface around MySQL 8.4.3.
 
 ## Consequences
